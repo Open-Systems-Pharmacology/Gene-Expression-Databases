@@ -8,6 +8,12 @@ The lazy evaluation refactoring in `helper_SQL_Queries.R` successfully reduces m
 
 ---
 
+> **Correction (memory figures):** the memory values below were computed from `gc()[, "used"]`, which counts
+> allocation cells (not bytes) and therefore overstated memory ~10-20x. The script now reports peak R heap
+> (`gc(reset = TRUE)` + "max used (Mb)"). Re-measured on the same DB: `get_proteins_by_name()` ~30 MB,
+> `get_expression_data_by_gene_id()` 34 / 66 / 90 MB for 3 / 10 / 30 genes (183,972 rows = 21 MB result).
+> Timings improved after the single-query refactor (~0.1 s and ~0.4 s average). Row counts are unchanged.
+
 ## Benchmark Environment
 
 | Property | Value |

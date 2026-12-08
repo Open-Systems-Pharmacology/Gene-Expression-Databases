@@ -13,6 +13,13 @@ library(dplyr)
 library(DBI)
 library(RSQLite)
 
+# Peak R heap since the last gc(reset = TRUE), in MB. gc()'s "used" column counts
+# cells, not bytes, so the "(Mb)" columns are used instead.
+peak_mem_mb <- function() {
+  g <- gc()
+  sum(g[, ncol(g)])  # "max used (Mb)" of Ncells + Vcells
+}
+
 # Source helper functions
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Queries.R"))
 
@@ -37,15 +44,13 @@ benchmark_errors <- character(0)
 # ===== TEST 1: Lazy Table References =====
 cat("=== Test 1: Lazy Table References (No Data Loaded) ===\n")
 
-mem_before <- gc()[, "used"]
+gc(reset = TRUE)
 
 tab_gene_names <- dplyr::tbl(conn, "tab_gene_names")
 tab_genes <- dplyr::tbl(conn, "tab_genes")
 tab_gene_variants <- dplyr::tbl(conn, "tab_gene_variants")
 
-gc_result <- gc()
-mem_after <- gc_result[, "used"]
-mem_used <- max(mem_after - mem_before, 0) / 1024  # Convert to MB
+mem_used <- peak_mem_mb()
 
 is_lazy <- !is.data.frame(tab_gene_names) && !is.data.frame(tab_genes)
 
@@ -83,18 +88,17 @@ for (label in names(test_sets)) {
   cat(sprintf("Testing %s: ", label))
   
   # Force garbage collection before measurement
-  gc()
-  mem_before <- gc()[, "used"]
+  gc(reset = TRUE)
+  mem_baseline <- peak_mem_mb()
+  gc(reset = TRUE)
   time_before <- Sys.time()
   
   tryCatch({
     result <- get_proteins_by_name(test_genes, conn)
     time_after <- Sys.time()
-    gc()
-    mem_after <- gc()[, "used"]
     
     time_ms <- as.numeric(time_after - time_before, units = "secs") * 1000
-    mem_delta <- max(mem_after - mem_before, 0) / 1024
+    mem_delta <- max(peak_mem_mb() - mem_baseline, 0)  # peak MB above baseline
     
     cat(sprintf("✅ Time: %.1f ms | Memory: %.1f MB | Rows: %d\n",
                time_ms, mem_delta, nrow(result)))
@@ -132,18 +136,17 @@ for (label in names(test_sets_2)) {
   test_ids <- test_sets_2[[label]]
   cat(sprintf("Testing %s: ", label))
   
-  gc()
-  mem_before <- gc()[, "used"]
+  gc(reset = TRUE)
+  mem_baseline <- peak_mem_mb()
+  gc(reset = TRUE)
   time_before <- Sys.time()
   
   tryCatch({
     result <- get_expression_data_by_gene_id(test_ids, conn)
     time_after <- Sys.time()
-    gc()
-    mem_after <- gc()[, "used"]
     
     time_ms <- as.numeric(time_after - time_before, units = "secs") * 1000
-    mem_delta <- max(mem_after - mem_before, 0) / 1024
+    mem_delta <- max(peak_mem_mb() - mem_baseline, 0)  # peak MB above baseline
     
     cat(sprintf("✅ Time: %.1f ms | Memory: %.1f MB | Rows: %d\n",
                time_ms, mem_delta, nrow(result)))

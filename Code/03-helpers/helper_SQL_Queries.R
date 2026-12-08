@@ -7,20 +7,35 @@ get_proteins_by_name <- function(name, conn) {
   tab_gene_variants <- dplyr::tbl(conn, "tab_gene_variants")
   tab_expression_data_values <- dplyr::tbl(conn, "tab_expression_data_values")
 
-  proteinsbyname <- tab_gene_names |>
+  # Only rows whose gene_name exactly equals one of the requested names are fetched
+  # (gene_name holds symbols, gene ids, full names and other aliases). The matched set
+  # is small, so it is aggregated locally.
+  first_non_na <- function(x) if (all(is.na(x))) NA_character_ else max(x, na.rm = TRUE)
+  matched <- tab_gene_names |>
     dplyr::filter(gene_name %in% !!name) |>
-    dplyr::group_by(gene_id) |>
-    dplyr::summarise(
-      gene_name = min(gene_name, na.rm = TRUE),
-      name_type = min(name_type, na.rm = TRUE),
-      symbol = max(dplyr::if_else(name_type == "SYMBOL", gene_name, NA_character_), na.rm = TRUE),
-      gene_id_str = max(dplyr::if_else(name_type == "GENE_ID", gene_name, NA_character_), na.rm = TRUE),
-      official_full_name = max(dplyr::if_else(
-        name_type == "OFFICIAL_FULL_NAME", gene_name, NA_character_
-      ), na.rm = TRUE)
-    ) |>
-    dplyr::ungroup() |>
+    dplyr::select(gene_id, gene_name, name_type) |>
     dplyr::collect()
+
+  proteinsbyname <- if (nrow(matched) == 0) {
+    dplyr::tibble(
+      gene_id = integer(), gene_name = character(), matched_name_type = character(),
+      symbol = character(), gene_id_str = character(), official_full_name = character()
+    )
+  } else {
+    matched |>
+      dplyr::group_by(gene_id) |>
+      dplyr::summarise(
+        # naming convention(s) of the column(s) the query actually matched on
+        matched_name_type = paste(sort(unique(name_type)), collapse = ","),
+        symbol = first_non_na(gene_name[name_type == "SYMBOL"]),
+        gene_id_str = first_non_na(gene_name[name_type == "GENE_ID"]),
+        official_full_name = first_non_na(gene_name[name_type == "OFFICIAL_FULL_NAME"]),
+        # keep last: summarise() expressions see earlier results by name
+        gene_name = min(gene_name),
+        .groups = "drop"
+      ) |>
+      dplyr::select(gene_id, gene_name, matched_name_type, symbol, gene_id_str, official_full_name)
+  }
 
   matched_ids <- proteinsbyname$gene_id
   has_data_ids <- if (length(matched_ids) == 0) {

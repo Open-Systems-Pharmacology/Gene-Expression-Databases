@@ -5,6 +5,11 @@ test_that("get_proteins_by_name matches exactly and flags has_data", {
   expect_equal(res$has_data[res$gene_id == 1], 1L)
   expect_equal(res$has_data[res$gene_id == 3], 0L)
   expect_equal(res$symbol[res$gene_id == 1], "CYP3A4")
+  expect_equal(res$matched_name_type[res$gene_id == 1], "SYMBOL")
+  # matching works across naming conventions and reports which one was hit
+  by_id <- get_proteins_by_name(c("ENSG1", "Cytochrome 3A4"), conn)
+  expect_equal(by_id$matched_name_type, "GENE_ID,OFFICIAL_FULL_NAME")
+  expect_equal(by_id$gene_id_str, "ENSG1")
   # partial names must not match
   expect_equal(nrow(get_proteins_by_name("CYP3", conn)), 0)
 })
