@@ -110,8 +110,9 @@ if (biomart_cache_complete) {
 # run with foreach in parallel
 library(foreach)
 cl <- parallel::makePSOCKcluster(n_workers(length(PharmaSpecies)))
-on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
 doParallel::registerDoParallel(cl, cores = n_workers(length(PharmaSpecies)))
+# the cluster is stopped explicitly, also if a worker fails
+tryCatch({
 foreach::foreach(
   mol = seq_along(PharmaSpecies),
   .export = c("PharmaSpecies", "RELEASE", "PATH",
@@ -141,12 +142,14 @@ foreach::foreach(
     RELEASE = RELEASE
   )
 }
+}, finally = parallel::stopCluster(cl))
 # run with foreach in parallel
 library(foreach)
 # make PKsimDB for animal health species and their ADME genes ####
 cl <- parallel::makePSOCKcluster(n_workers(length(AnimalHealthSpecies)))
-on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
 doParallel::registerDoParallel(cl, cores = n_workers(length(AnimalHealthSpecies)))
+# the cluster is stopped explicitly, also if a worker fails
+tryCatch({
 foreach::foreach(
   mol = seq_along(AnimalHealthSpecies),
   .export = c("AnimalHealthSpecies", "RELEASE", "PATH",
@@ -176,6 +179,7 @@ foreach::foreach(
     RELEASE = RELEASE
   )
 }
+}, finally = parallel::stopCluster(cl))
 
 # Make databases for human  ####
 GeneratePKsimDB(SPECIE = "Human", COMPUTE_IN_RAM = TRUE, ADME_ONLY = TRUE,  RELEASE = RELEASE)
