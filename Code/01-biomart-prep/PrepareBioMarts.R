@@ -168,6 +168,27 @@ PrepareBioMarts <- function(SPECIE) {
     ))
   }
 
+  # Data downloads can fail transiently (HTTP 5xx / timeout) after the connection check
+  # succeeded: retry getBM() with increasing back-off before giving up. All tables are only
+  # written to the database after every request has succeeded.
+  getBM_retry <- function(..., retries = 3) {
+    last_error <- NULL
+    for (attempt in seq_len(retries)) {
+      result <- tryCatch(biomaRt::getBM(...), error = function(e) {
+        last_error <<- conditionMessage(e)
+        NULL
+      })
+      if (!is.null(result)) {
+        return(result)
+      }
+      if (attempt < retries) {
+        message("getBM() failed (attempt ", attempt, "/", retries, "): ", last_error, " - retrying")
+        Sys.sleep(5 * attempt)
+      }
+    }
+    stop("biomaRt::getBM() failed after ", retries, " attempts. Last error: ", last_error, call. = FALSE)
+  }
+
   # List of available species:
   # ensembl <- biomaRt::useMart("ensembl")
   # ListOfEnsemblSpecies <- biomaRt::listDatasets(ensembl)
@@ -397,7 +418,7 @@ PrepareBioMarts <- function(SPECIE) {
   print(paste0("Fetiching ", SPECIE, " gene identifiers and annotations."))
 
   # Get SPECIE specific gene annotations
-  SPECIE_ANNOTATION <- biomaRt::getBM(attributes = c(
+  SPECIE_ANNOTATION <- getBM_retry(attributes = c(
     "ensembl_gene_id", "description", "entrezgene_id",
     "external_synonym", "external_gene_name", "wikigene_name",
     "uniprot_gn_symbol"
@@ -405,7 +426,7 @@ PrepareBioMarts <- function(SPECIE) {
 
   # Add SPECIE specific gene lengths and map human ortholog onto animal genes
   SPECIE_ANNOTATION <- dplyr::left_join(SPECIE_ANNOTATION,
-    biomaRt::getBM(
+    getBM_retry(
       attributes = c("ensembl_gene_id", "start_position", "end_position"),
       mart = ensembl
     ),
@@ -426,7 +447,7 @@ PrepareBioMarts <- function(SPECIE) {
   if (SPECIE != "Human" && SPECIE != "Sheep") {
     print(paste0("Link ", SPECIE, " gene identifiers to human orthologs based on ensembl IDs."))
     SPECIE_ANNOTATION <- dplyr::left_join(SPECIE_ANNOTATION,
-      biomaRt::getBM(
+      getBM_retry(
         attributes = c(
           "ensembl_gene_id", "hsapiens_homolog_associated_gene_name",
           "hsapiens_homolog_ensembl_gene", "hsapiens_homolog_perc_id_r1"

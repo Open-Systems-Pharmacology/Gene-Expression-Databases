@@ -13,6 +13,7 @@ source(paste0(PATH, "/Code/03-helpers/helper_All_Bgee_organs.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Cache.R"))
 source(paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R"))
 source(paste0(PATH, "/Code/02-db-generation/GeneratePKsimDB.R")) # Main code
 
@@ -50,66 +51,6 @@ biomart_db <- file.path(PATH, "BioMarts", "All_Species_BioMarts.DB")
 biomart_cache_metadata_table <- "tab_biomart_cache_metadata"
 biomart_cache_key_name <- "pinned_config_md5"
 
-compute_biomart_cache_key <- function(path) {
-  config_file <- file.path(path, "Code", "01-biomart-prep", "PrepareBioMarts.R")
-  if (!file.exists(config_file)) {
-    return("")
-  }
-
-  config_lines <- grep(
-    "dataset\\s*=|hosts\\s*=\\s*c\\(|expected_version_pattern\\s*=",
-    readLines(config_file, warn = FALSE),
-    value = TRUE
-  )
-  if (length(config_lines) == 0) {
-    return("")
-  }
-
-  tmp <- tempfile("biomart-cache-key-")
-  on.exit(unlink(tmp), add = TRUE)
-  writeLines(config_lines, tmp, useBytes = TRUE)
-  as.character(unname(tools::md5sum(tmp)))
-}
-
-read_biomart_cache_key <- function(conn, table_name, key_name) {
-  if (!DBI::dbExistsTable(conn, table_name)) {
-    return("")
-  }
-
-  result <- tryCatch(
-    DBI::dbGetQuery(
-      conn,
-      paste0("SELECT cache_key FROM ", table_name, " WHERE key_name = ? LIMIT 1"),
-      params = list(key_name)
-    ),
-    error = function(e) data.frame(cache_key = character(0))
-  )
-
-  if (nrow(result) == 0) {
-    return("")
-  }
-  as.character(result$cache_key[1])
-}
-
-write_biomart_cache_key <- function(conn, table_name, key_name, cache_key) {
-  DBI::dbExecute(
-    conn,
-    paste0(
-      "CREATE TABLE IF NOT EXISTS ", table_name,
-      " (key_name TEXT PRIMARY KEY, cache_key TEXT NOT NULL, updated_at TEXT NOT NULL)"
-    )
-  )
-
-  DBI::dbExecute(
-    conn,
-    paste0(
-      "INSERT INTO ", table_name, " (key_name, cache_key, updated_at) VALUES (?, ?, ?) ",
-      "ON CONFLICT(key_name) DO UPDATE SET cache_key = excluded.cache_key, updated_at = excluded.updated_at"
-    ),
-    params = list(key_name, cache_key, as.character(Sys.time()))
-  )
-}
-
 expected_tables <- c(
   paste0(ALL_SPECIE, "_Annotations"),
   paste0(ALL_SPECIE, "_ADME")
@@ -125,13 +66,12 @@ if (file.exists(biomart_db)) {
   tryCatch({
     existing_tables <- DBI::dbListTables(biomart_conn)
     has_expected_tables <- all(expected_tables %in% existing_tables)
-    if (has_expected_tables) {
-      stored_biomart_cache_key <- read_biomart_cache_key(
-        biomart_conn,
-        biomart_cache_metadata_table,
-        biomart_cache_key_name
-      )
-    }
+    # always read the stored key: a partial cache may only be resumed if its key is verified
+    stored_biomart_cache_key <- read_biomart_cache_key(
+      biomart_conn,
+      biomart_cache_metadata_table,
+      biomart_cache_key_name
+    )
   }, finally = try(DBI::dbDisconnect(biomart_conn), silent = TRUE))
 }
 
@@ -143,17 +83,10 @@ if (biomart_cache_complete) {
   message("BioMart cache already complete for all species; skipping PrepareBioMarts().")
 } else {
   target_species <- c("Human", PharmaSpecies, AnimalHealthSpecies)
-  missing_species <- target_species[vapply(target_species, function(species) {
-    annotation_table <- paste0(species, "_Annotations")
-    adme_table <- paste0(species, "_ADME")
-    !(annotation_table %in% existing_tables && adme_table %in% existing_tables)
-  }, logical(1))]
-
-  species_to_refresh <- if (has_expected_tables) {
-    target_species
-  } else {
-    missing_species
-  }
+  species_to_refresh <- biomart_species_to_refresh(
+    target_species, existing_tables, stored_biomart_cache_key, current_biomart_cache_key
+  )
+  message("Refreshing BioMart annotations for: ", paste(species_to_refresh, collapse = ", "))
 
   for (Specie in species_to_refresh) {
     PrepareBioMarts(SPECIE = Specie)

@@ -178,10 +178,20 @@ if (length(results_2) > 0) {
 # ===== VALIDATION REPORT =====
 cat("=== OPTIMIZATION VALIDATION ===\n\n")
 
-cat("✅ Status: Lazy evaluation successfully implemented\n")
-cat("   - SQL filtering pushed to database layer\n")
-cat("   - semi_join() optimization used to avoid full-table loads\n")
-cat("   - Memory footprint minimal for typical queries\n\n")
+all_queries_ok <- length(benchmark_errors) == 0 && length(results_1) == length(test_sets) &&
+  length(results_2) == length(test_sets_2)
+if (is_lazy && all_queries_ok) {
+  cat("✅ Status: Lazy evaluation successfully implemented\n")
+  cat("   - SQL filtering pushed to database layer\n")
+  cat("   - has-data check restricted to matched genes via semi_join()\n")
+  cat("   - Memory footprint reported as peak heap above baseline\n\n")
+} else {
+  cat("❌ Status: validation NOT passed\n")
+  if (!is_lazy) cat("   - table references are not lazy\n")
+  if (!all_queries_ok) cat("   - one or more benchmark queries failed or did not run\n")
+  benchmark_errors <- c(benchmark_errors, "validation checks failed")
+  cat("\n")
+}
 
 if (length(results_1) > 0 && length(results_2) > 0) {
   avg_mem_total <- mean(c(sapply(results_1, function(r) r$mem_mb), 
