@@ -31,8 +31,8 @@ cat("Database:", test_db, "\n")
 cat("Size:", round(file.size(test_db) / 1024 / 1024, 1), "MB\n\n")
 
 # Connect to database
-conn <- DBI::dbConnect(RSQLite::SQLite(), test_db)
-on.exit(DBI::dbDisconnect(conn), add = TRUE)
+conn <- DBI::dbConnect(RSQLite::SQLite(), test_db, flags = RSQLite::SQLITE_RO)
+benchmark_errors <- character(0)
 
 # ===== TEST 1: Lazy Table References =====
 cat("=== Test 1: Lazy Table References (No Data Loaded) ===\n")
@@ -102,6 +102,7 @@ for (label in names(test_sets)) {
     results_1[[label]] <- list(time_ms = time_ms, mem_mb = mem_delta, rows = nrow(result))
   }, error = function(e) {
     cat(sprintf("❌ ERROR: %s\n", e$message))
+    benchmark_errors <<- c(benchmark_errors, paste(label, e$message))
   })
 }
 
@@ -150,6 +151,7 @@ for (label in names(test_sets_2)) {
     results_2[[label]] <- list(time_ms = time_ms, mem_mb = mem_delta, rows = nrow(result))
   }, error = function(e) {
     cat(sprintf("❌ ERROR: %s\n", e$message))
+    benchmark_errors <<- c(benchmark_errors, paste(label, e$message))
   })
 }
 
@@ -191,4 +193,10 @@ if (length(results_1) > 0 && length(results_2) > 0) {
   }
 }
 
+DBI::dbDisconnect(conn)
+
+if (length(benchmark_errors) > 0) {
+  cat("Benchmark FAILED:\n", paste0(" - ", benchmark_errors, collapse = "\n"), "\n")
+  quit(status = 1)
+}
 cat("Benchmark completed successfully.\n")

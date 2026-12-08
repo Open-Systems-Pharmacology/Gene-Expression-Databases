@@ -1,36 +1,40 @@
 # Helper: get proteins by name
-# Pushes filtering and has-data membership checks to SQLite and only collects the
-# final, reduced result set.
+# Name matching is exact (gene_name %in% name). Aggregation happens in SQL and only the
+# small matched set is collected; the has-data check is restricted to the matched
+# gene ids instead of scanning all variants/expression values.
 get_proteins_by_name <- function(name, conn) {
   tab_gene_names <- dplyr::tbl(conn, "tab_gene_names")
   tab_gene_variants <- dplyr::tbl(conn, "tab_gene_variants")
   tab_expression_data_values <- dplyr::tbl(conn, "tab_expression_data_values")
 
-  # Summarise in SQL to keep intermediate data remote until final collect.
   proteinsbyname <- tab_gene_names |>
     dplyr::filter(gene_name %in% !!name) |>
     dplyr::group_by(gene_id) |>
     dplyr::summarise(
-      gene_name = min(gene_name),
-      name_type = min(name_type),
-      symbol = max(dplyr::if_else(name_type == "SYMBOL", gene_name, NA_character_)),
-      gene_id_str = max(dplyr::if_else(name_type == "GENE_ID", gene_name, NA_character_)),
+      gene_name = min(gene_name, na.rm = TRUE),
+      name_type = min(name_type, na.rm = TRUE),
+      symbol = max(dplyr::if_else(name_type == "SYMBOL", gene_name, NA_character_), na.rm = TRUE),
+      gene_id_str = max(dplyr::if_else(name_type == "GENE_ID", gene_name, NA_character_), na.rm = TRUE),
       official_full_name = max(dplyr::if_else(
         name_type == "OFFICIAL_FULL_NAME", gene_name, NA_character_
-      ))
+      ), na.rm = TRUE)
     ) |>
-    dplyr::ungroup()
+    dplyr::ungroup() |>
+    dplyr::collect()
 
-  # Keep has-data membership evaluation in SQL via semi_join.
-  genes_with_data <- tab_gene_variants |>
-    dplyr::semi_join(tab_expression_data_values, by = "variant_id") |>
-    dplyr::distinct(gene_id) |>
-    dplyr::mutate(has_data = 1L)
+  matched_ids <- proteinsbyname$gene_id
+  has_data_ids <- if (length(matched_ids) == 0) {
+    integer(0)
+  } else {
+    tab_gene_variants |>
+      dplyr::filter(gene_id %in% !!matched_ids) |>
+      dplyr::semi_join(tab_expression_data_values, by = "variant_id") |>
+      dplyr::distinct(gene_id) |>
+      dplyr::pull(gene_id)
+  }
 
   proteinsbyname |>
-    dplyr::left_join(genes_with_data, by = "gene_id") |>
-    dplyr::mutate(has_data = dplyr::coalesce(has_data, 0L)) |>
-    dplyr::collect()
+    dplyr::mutate(has_data = as.integer(gene_id %in% has_data_ids))
 }
 
 # Helper: get expression data by gene id
@@ -50,26 +54,33 @@ get_expression_data_by_gene_id <- function(
   # Apply filters if provided
   if (!is.null(records_filter)) {
     tab_expression_data_records <- tab_expression_data_records |>
-      # dplyr::filter(!stringr::str_detect(data_base_rec_id, stringr::fixed(records_filter)))
-      # dplyr::filter(!stringr::str_detect(data_base_rec_id, records_filter))
       dplyr::filter(!stringr::str_detect(data_base_rec_id, stringr::fixed(records_filter)))
   }
-  if (!is.null(ages_min) & !is.null(ages_max)) {
-    tab_expression_data_ages <- tab_expression_data_ages |>
-      dplyr::filter(age_min == 0 | age_min >= ages_min,
-                    age_max == 0 | age_max <= ages_max)
-  }
+  apply_age_filter <- !is.null(ages_min) && !is.null(ages_max)
   if (!is.null(unit_filter)) {
     tab_expression_data_values <- tab_expression_data_values |> dplyr::filter(unit == unit_filter)
   }
 
-  # Query 1: with age info
-  query1 <- tab_genes |>
+  # Single lazy query: LEFT JOIN on ages keeps records without age info
+  # (age_min/age_max become NA), replacing the former two-query + bind_rows.
+  result <- tab_genes |>
     dplyr::filter(gene_id %in% !!P_ID) |>
     dplyr::inner_join(tab_gene_variants, by = "gene_id") |>
     dplyr::inner_join(tab_expression_data_values, by = "variant_id") |>
     dplyr::inner_join(tab_expression_data_records, by = "data_source_id") |>
-    dplyr::inner_join(tab_expression_data_ages, by = "age_id") |>
+    dplyr::left_join(tab_expression_data_ages, by = "age_id")
+
+  # The age filter must apply AFTER the left join: records with an age outside
+  # the range are dropped, records without any age (NA age_id) are kept.
+  if (apply_age_filter) {
+    result <- result |>
+      dplyr::filter(
+        is.na(age_id) |
+          ((age_min == 0 | age_min >= ages_min) & (age_max == 0 | age_max <= ages_max))
+      )
+  }
+
+  result |>
     dplyr::inner_join(tab_global_statistics, by = "unit") |>
     dplyr::filter(!is.na(tissue)) |>
     dplyr::mutate(
@@ -79,31 +90,8 @@ get_expression_data_by_gene_id <- function(
     dplyr::select(
       gene_id, variant_name, data_base, data_base_rec_id, gender, tissue, health_state, sample_source,
       age_min, age_max, sample_count, total_count, ratio, norm_value, unit
-    )
-
-  # Query 2: without age info
-  query2 <- tab_genes |>
-    dplyr::filter(gene_id %in% !!P_ID) |>
-    dplyr::inner_join(tab_gene_variants, by = "gene_id") |>
-    dplyr::inner_join(tab_expression_data_values, by = "variant_id") |>
-    dplyr::inner_join(tab_expression_data_records |> dplyr::filter(is.na(age_id)), by = "data_source_id") |>
-    dplyr::inner_join(tab_global_statistics, by = "unit") |>
-    dplyr::filter(!is.na(tissue)) |>
-    dplyr::mutate(
-      age_min = NA_real_,
-      age_max = NA_real_,
-      ratio = sample_count / total_count,
-      norm_value = (sample_count / total_count) / avg
     ) |>
-    dplyr::select(
-      gene_id, variant_name, data_base, data_base_rec_id, gender, tissue, health_state, sample_source,
-      age_min, age_max, sample_count, total_count, ratio, norm_value, unit
-    )
-
-  dplyr::bind_rows(
-    query1 |> dplyr::collect(),
-    query2 |> dplyr::collect()
-  )
+    dplyr::collect()
 }
 
 # Helper: get container tissue mapping

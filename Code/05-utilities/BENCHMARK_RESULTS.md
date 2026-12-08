@@ -25,7 +25,7 @@ The lazy evaluation refactoring in `helper_SQL_Queries.R` successfully reduces m
 
 ### Test 1: Lazy Table References (Foundation)
 
-```
+```text
 Memory used: 158.47 MB (initial GC overhead)
 All objects lazy: ✅ YES
 ```
@@ -130,7 +130,7 @@ Query times (946-1531 ms) are consistent for `get_proteins_by_name()` regardless
 - `get_proteins_by_name()`: 27.7 MB average → **Excellent** for 5-50 gene lookups
 - `get_expression_data_by_gene_id()`: 881.9 MB average → **Acceptable** given data volume
   - The 21,668-183,972 rows returned justify the memory allocation
-  - Proportionally: ~0.81 MB per 100 genes requested
+  - Proportionally: ~29 MB per requested gene (881.9 MB over an average of ~14.3 genes requested; row counts drive memory)
   - **No full-table load overhead detected**
 
 ### Criterion 4: Scales Appropriately
