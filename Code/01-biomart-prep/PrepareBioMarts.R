@@ -173,13 +173,22 @@ PrepareBioMarts <- function(SPECIE) {
   # written to the database after every request has succeeded.
   getBM_retry <- function(..., retries = 3) {
     last_error <- NULL
-    for (attempt in seq_len(retries)) {
+    attempt <- 0
+    while (attempt < retries) {
+      attempt <- attempt + 1
       result <- tryCatch(biomaRt::getBM(...), error = function(e) {
         last_error <<- conditionMessage(e)
         NULL
       })
       if (!is.null(result)) {
         return(result)
+      }
+      # Ensembl BioMart rejects the POST requests of biomaRt (HTTP 405): switch to GET once
+      # and repeat the attempt immediately (see helper_BioMart_Transport.R)
+      if (is_biomart_405_error(last_error) && !isTRUE(getOption("osp.biomart_get_transport"))) {
+        enable_biomart_get_transport()
+        attempt <- attempt - 1
+        next
       }
       if (attempt < retries) {
         message("getBM() failed (attempt ", attempt, "/", retries, "): ", last_error, " - retrying")
