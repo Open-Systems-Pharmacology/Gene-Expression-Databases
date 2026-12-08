@@ -7,7 +7,8 @@
 setwd(here::here())
 PATH <- getwd()
 
-source(paste0(PATH, "/Code/helper_SQL_Commands.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_DB_Connect.R"))
 
 # Load tab_container_tissue.txt
 assign(
@@ -27,8 +28,9 @@ db_files <- list.files(
 
 # Iterate through each DB and update tab_container_tissue
 for (db_path in db_files) {
-  db_PKsim_conn <- DBI::dbConnect(RSQLite::SQLite(),
+  db_PKsim_conn <- connect_existing_db(
     db_path,
+    read_only = FALSE,
     synchronous = "off",
     cache_size = -1000
   )

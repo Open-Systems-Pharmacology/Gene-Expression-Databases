@@ -37,6 +37,7 @@ RELEASE <- "15_2"
 
 # Load helper functions
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Queries.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_DB_Connect.R"))
 
 # Configuration paths
 config_dir <- paste0(PATH, "/Code/04-qualification/01_config")
@@ -74,11 +75,11 @@ genedb_old <- NULL
 
 if (file.exists(genedb_old_path)) {
   message("  Found Old DB at: ", genedb_old_path)
-  genedb_old <- RSQLite::dbConnect(RSQLite::SQLite(), genedb_old_path)
+  genedb_old <- connect_existing_db(genedb_old_path)
   on.exit(RSQLite::dbDisconnect(genedb_old), add = TRUE)
 } else if (file.exists(genedb_old_path_network)) {
   message("  Found Old DB at network path: ", genedb_old_path_network)
-  genedb_old <- RSQLite::dbConnect(RSQLite::SQLite(), genedb_old_path_network)
+  genedb_old <- connect_existing_db(genedb_old_path_network)
   on.exit(RSQLite::dbDisconnect(genedb_old), add = TRUE)
 } else {
   message("  Old DB not found (checked: ", genedb_old_path, " and network path)")
@@ -90,7 +91,7 @@ if (!file.exists(genedb_new_path)) {
   warning("New DB not found at: ", genedb_new_path)
   genedb_new <- NULL
 } else {
-  genedb_new <- RSQLite::dbConnect(RSQLite::SQLite(), genedb_new_path)
+  genedb_new <- connect_existing_db(genedb_new_path, required_tables = c("tab_genes", "tab_gene_names", "tab_expression_data_values"))
   on.exit(RSQLite::dbDisconnect(genedb_new), add = TRUE)
 }
 
@@ -387,10 +388,25 @@ compute_validation_stats <- function(old_data, new_data, gene_name) {
     dplyr::filter(variant_name == gene_name) |>
     dplyr::pull(container)))
 
-  if (length(old_filtered) > 0 && length(new_filtered) > 0) {
-    cor_val <- cor(old_filtered, new_filtered, use = "pairwise.complete.obs")
+  # Correlate per container: pair old/new values by container (not by position), since
+  # both DBs can cover different container sets and numbers of rows.
+  per_container <- function(d) {
+    d |>
+      dplyr::filter(variant_name == gene_name) |>
+      dplyr::group_by(container) |>
+      dplyr::summarise(rel_exp = mean(as.numeric(Rel_Exp), na.rm = TRUE), .groups = "drop")
+  }
+  paired <- dplyr::inner_join(
+    per_container(old_data), per_container(new_data),
+    by = "container", suffix = c("_old", "_new")
+  ) |>
+    dplyr::filter(is.finite(rel_exp_old), is.finite(rel_exp_new))
+
+  cor_val <- if (nrow(paired) >= 3 &&
+    stats::sd(paired$rel_exp_old) > 0 && stats::sd(paired$rel_exp_new) > 0) {
+    stats::cor(paired$rel_exp_old, paired$rel_exp_new)
   } else {
-    cor_val <- NA_real_
+    NA_real_
   }
 
   status <- if (!is.na(cor_val) && cor_val > 0.7) "PASS" else if (is.na(cor_val)) "MISSING" else "WARN"
@@ -407,6 +423,7 @@ compute_validation_stats <- function(old_data, new_data, gene_name) {
     correlation_old_new = cor_val,
     n_data_points_old = length(old_filtered),
     n_data_points_new = length(new_filtered),
+    n_paired_containers = nrow(paired),
     validation_status = status
   )
 }

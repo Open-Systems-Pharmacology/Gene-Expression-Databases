@@ -42,6 +42,8 @@ helper_env <- new.env(parent = globalenv())
 sys.source(paste0(PATH, "/Code/03-helpers/helper_SQL_Queries.R"), envir = helper_env)
 get_proteins_by_name <- helper_env$get_proteins_by_name
 get_expression_data_by_gene_id <- helper_env$get_expression_data_by_gene_id
+sys.source(paste0(PATH, "/Code/03-helpers/helper_DB_Connect.R"), envir = helper_env)
+connect_existing_db <- helper_env$connect_existing_db
 
 # Configuration paths
 config_dir <- paste0(PATH, "/Code/04-qualification/01_config")
@@ -136,7 +138,7 @@ extract_species_expression <- function(species_name, species_label, db_path, gen
     return(tibble::tibble())
   }
 
-  conn <- RSQLite::dbConnect(RSQLite::SQLite(), db_path)
+  conn <- connect_existing_db(db_path)
   on.exit(try(RSQLite::dbDisconnect(conn), silent = TRUE), add = TRUE)
 
   gene_hits <- lapply(seq_len(nrow(gene_targets)), function(index) {
