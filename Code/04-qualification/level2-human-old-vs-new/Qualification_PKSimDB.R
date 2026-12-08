@@ -374,25 +374,25 @@ plot_family_violins <- function(old_data, new_data, family_name, output_path) {
 #' Calculate validation statistics
 compute_validation_stats <- function(old_data, new_data, gene_name) {
   old_filtered <- as.numeric(old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(Rel_Exp))
 
   new_filtered <- as.numeric(new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(Rel_Exp))
 
   n_tissues_old <- length(unique(old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(container)))
   n_tissues_new <- length(unique(new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(container)))
 
   # Correlate per container: pair old/new values by container (not by position), since
   # both DBs can cover different container sets and numbers of rows.
   per_container <- function(d) {
     d |>
-      dplyr::filter(variant_name == gene_name) |>
+      dplyr::filter(variant_name == .env$gene_name) |>
       dplyr::group_by(container) |>
       dplyr::summarise(rel_exp = mean(as.numeric(Rel_Exp), na.rm = TRUE), .groups = "drop")
   }
