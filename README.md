@@ -1,7 +1,7 @@
 # Gene-Expression-Databases
 
 Repository hosting the latest Gene Expression Databases to be used with PK-Sim.
-Databases are built from bulk RNA-Seq data provided by [Bgee](https://www.bgee.org/) (release 15.2) and cover 18 species including humans, preclinical pharmacological species, and animal health species.
+Databases are built from bulk RNA-Seq data provided by [Bgee](https://www.bgee.org/) (release 16.0) and cover 18 species including humans, preclinical pharmacological species, and animal health species.
 
 Find the latest pre-built databases in the [releases section](https://github.com/Open-Systems-Pharmacology/Gene-Expression-Databases/releases).
 
@@ -177,10 +177,10 @@ source("Code/02-db-generation/GeneratePKsimDB.R")
 PrepareBioMarts(SPECIE = "Rat")
 
 # Build ADME-only database
-GeneratePKsimDB(SPECIE = "Rat", ADME_ONLY = TRUE, RELEASE = "15_2", COMPUTE_IN_RAM = TRUE)
+GeneratePKsimDB(SPECIE = "Rat", ADME_ONLY = TRUE, RELEASE = "16_0", COMPUTE_IN_RAM = TRUE)
 
 # Build full database (all genes)
-GeneratePKsimDB(SPECIE = "Rat", ADME_ONLY = FALSE, RELEASE = "15_2", COMPUTE_IN_RAM = TRUE)
+GeneratePKsimDB(SPECIE = "Rat", ADME_ONLY = FALSE, RELEASE = "16_0", COMPUTE_IN_RAM = TRUE)
 ```
 
 Valid values for `SPECIE`: `Human`, `Mouse`, `Rat`, `Rabbit`, `Guineapig`, `Dog`, `Minipig`, `Monkey_mulatta`, `Monkey_fascicularis`, `Monkey_PigTailed`, `Cattle`, `Horse`, `Cat`, `Chicken`, `Goat`, `Sheep`, `Turkey`, `Zebrafish`
@@ -191,8 +191,8 @@ Each species produces two SQLite files (distributed as `.tar.gz`):
 
 | File | Contents |
 |---|---|
-| `GENEDB_{species}_ADME_ONLY_BgeeRelease_15_2.expressionDB` | ADME-relevant genes only (CYPs, UGTs, SLCs, ABCs, etc.) |
-| `GENEDB_{species}_BgeeRelease_15_2.expressionDB` | All genes with RNA-Seq data |
+| `GENEDB_{species}_ADME_ONLY_BgeeRelease_16_0.expressionDB` | ADME-relevant genes only (CYPs, UGTs, SLCs, ABCs, etc.) |
+| `GENEDB_{species}_BgeeRelease_16_0.expressionDB` | All genes with RNA-Seq data |
 
 ### Large File Strategy (GitHub Release Assets)
 
@@ -200,7 +200,7 @@ Some compressed databases can exceed GitHub's per-file push limit for git histor
 
 Current case:
 
-- `PK-Sim DBs/Mouse/GENEDB_mouse_ADME_ONLY_BgeeRelease_15_2.expressionDB.tar.gz` is release-asset only.
+- `PK-Sim DBs/Mouse/GENEDB_mouse_ADME_ONLY_BgeeRelease_16_0.expressionDB.tar.gz` is release-asset only.
 
 Use the helper script to create/update a release and upload the asset:
 
@@ -208,7 +208,7 @@ Use the helper script to create/update a release and upload the asset:
 export GH_TOKEN="<github-token-with-repo-scope>"
 Code/05-utilities/helper_upload_release_asset.sh \
   v3.0.2 \
-  "PK-Sim DBs/Mouse/GENEDB_mouse_ADME_ONLY_BgeeRelease_15_2.expressionDB.tar.gz" \
+  "PK-Sim DBs/Mouse/GENEDB_mouse_ADME_ONLY_BgeeRelease_16_0.expressionDB.tar.gz" \
   "OSP Expression DB v3.0.2"
 ```
 
@@ -237,7 +237,7 @@ Helper functions are provided in `Code/03-helpers/helper_SQL_Queries.R`:
 ```r
 library(DBI); library(RSQLite); library(dplyr)
 
-conn <- DBI::dbConnect(RSQLite::SQLite(), "PK-Sim DBs/Rat/GENEDB_rat_ADME_ONLY_BgeeRelease_15_2.expressionDB")
+conn <- DBI::dbConnect(RSQLite::SQLite(), "PK-Sim DBs/Rat/GENEDB_rat_ADME_ONLY_BgeeRelease_16_0.expressionDB")
 
 source("Code/03-helpers/helper_SQL_Queries.R")
 

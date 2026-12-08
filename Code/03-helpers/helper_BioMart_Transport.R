@@ -17,12 +17,17 @@ biomart_submit_query_get <- function(host, query, http_config = list()) {
   if (length(http_config) > 0) {
     req <- do.call(httr2::req_options, c(list(req), as.list(http_config)))
   }
+  # Some Ensembl archive hosts break HTTP/2 streams mid-download ("INTERNAL_ERROR"); HTTP/1.1 is
+  # selected on demand (option osp.biomart_http1, see is_biomart_http2_error())
+  if (isTRUE(getOption("osp.biomart_http1"))) {
+    req <- httr2::req_options(req, http_version = 2L) # CURL_HTTP_VERSION_1_1
+  }
   # httr2 follows redirects (e.g. www.ensembl.org -> jun2026.archive.ensembl.org) and
   # raises an error for HTTP error statuses
   httr2::resp_body_string(httr2::req_perform(req))
 }
 
-enable_biomart_get_transport <- function() {
+enable_biomart_get_transport <- function(reason = "BioMart rejected POST (HTTP 405)") {
   if (isTRUE(getOption("osp.biomart_get_transport"))) {
     return(invisible(FALSE))
   }
@@ -33,11 +38,16 @@ enable_biomart_get_transport <- function() {
   }
   utils::assignInNamespace(".submitQueryXML", biomart_submit_query_get, ns = "biomaRt")
   options(osp.biomart_get_transport = TRUE)
-  message("BioMart rejected POST (HTTP 405): switched biomaRt queries to GET.")
+  message(reason, ": switched biomaRt queries to GET.")
   invisible(TRUE)
 }
 
 # TRUE if an error message from biomaRt is the "405 Method Not Allowed" case
 is_biomart_405_error <- function(message) {
   grepl("\\b405\\b|Method Not Allowed", message, ignore.case = TRUE)
+}
+
+# TRUE if an error message from biomaRt/curl is an HTTP/2 stream or framing error
+is_biomart_http2_error <- function(message) {
+  grepl("HTTP/2|framing layer|INTERNAL_ERROR", message, ignore.case = TRUE)
 }

@@ -30,7 +30,7 @@ suppressPackageStartupMessages({
 })
 
 PATH <- here::here()
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # Configuration paths
 config_dir <- paste0(PATH, "/Code/04-qualification/01_config")
@@ -59,7 +59,7 @@ if (!file.exists(bgee_cache_path)) {
     species = "Homo_sapiens",
     dataType = "rna_seq",
     sendStats = FALSE,
-    release = "15_2"
+    release = "16_0"
   )
 
   GSE30611_ERX011211_BgeeDB <- BgeeDB::getSampleProcessedData(

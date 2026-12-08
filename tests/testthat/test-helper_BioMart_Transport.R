@@ -31,3 +31,10 @@ test_that("enable_biomart_get_transport patches biomaRt once and is idempotent",
   expect_identical(body(biomaRt:::.submitQueryXML), body(biomart_submit_query_get))
   expect_false(enable_biomart_get_transport())
 })
+
+test_that("is_biomart_http2_error recognises HTTP/2 stream failures only", {
+  expect_true(is_biomart_http2_error("Stream error in the HTTP/2 framing layer [apr2022.archive.ensembl.org]"))
+  expect_true(is_biomart_http2_error("HTTP/2 stream 0 was not closed cleanly: INTERNAL_ERROR (err 2)"))
+  expect_false(is_biomart_http2_error("HTTP 500 Internal Server Error."))
+  expect_false(is_biomart_http2_error("HTTP 405 Method Not Allowed."))
+})

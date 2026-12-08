@@ -5,7 +5,7 @@ setwd(here::here())
 PATH <- getwd()
 
 # define release version
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # load dependency functions ####
 # support function that builds the Bgee organ/age lookup tables (definition only)

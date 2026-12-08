@@ -27,7 +27,7 @@ cat("\n=== Performance Benchmark: SQL Query Optimizations ===\n")
 cat("Date:", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n\n")
 
 # Find test database
-test_db <- "PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_15_2.expressionDB"
+test_db <- "PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_16_0.expressionDB"
 
 if (!file.exists(test_db)) {
   cat("ERROR: Test database not found:", test_db, "\n")

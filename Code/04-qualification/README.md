@@ -225,7 +225,7 @@ Cross-species validation is I/O intensive (5 databases). Expected runtime: 2–5
 ## Version History
 
 - **v3.0.2** (June 2024): Level-specific output reorganization, simplified folder structure
-- **Bgee Release**: 15.2 (2024-05-21)
+- **Bgee Release**: 16.0 (2026-11-25)
 - **R Version**: 4.4.1 (2024-06-14)
 
 ---

@@ -35,7 +35,7 @@ suppressPackageStartupMessages({
 })
 
 PATH <- here::here()
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # Load helper functions
 helper_env <- new.env(parent = globalenv())

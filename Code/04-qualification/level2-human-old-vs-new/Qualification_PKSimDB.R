@@ -33,7 +33,7 @@ suppressPackageStartupMessages({
 })
 
 PATH <- here::here()
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # Load helper functions
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Queries.R"))
@@ -86,7 +86,7 @@ if (file.exists(genedb_old_path)) {
 }
 
 # New DB connection
-genedb_new_path <- file.path(PATH, "PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_15_2.expressionDB")
+genedb_new_path <- file.path(PATH, paste0("PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_", RELEASE, ".expressionDB"))
 if (!file.exists(genedb_new_path)) {
   warning("New DB not found at: ", genedb_new_path)
   genedb_new <- NULL

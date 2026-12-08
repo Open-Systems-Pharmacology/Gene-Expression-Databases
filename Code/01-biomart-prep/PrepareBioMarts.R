@@ -101,7 +101,7 @@ PrepareBioMarts <- function(SPECIE) {
       dataset,
       hosts = NULL,
       expected_version_pattern = NULL,
-      retries_per_host = 2
+      retries_per_host = 4
   ) {
     candidate_hosts <- if (is.null(hosts)) NA_character_ else hosts
     last_error <- "Unknown error"
@@ -190,6 +190,13 @@ PrepareBioMarts <- function(SPECIE) {
         attempt <- attempt - 1
         next
       }
+      # Broken HTTP/2 streams (seen on Ensembl archive hosts): repeat once over GET + HTTP/1.1
+      if (is_biomart_http2_error(last_error) && !isTRUE(getOption("osp.biomart_http1"))) {
+        options(osp.biomart_http1 = TRUE)
+        enable_biomart_get_transport("BioMart HTTP/2 stream error")
+        attempt <- attempt - 1
+        next
+      }
       if (attempt < retries) {
         message("getBM() failed (attempt ", attempt, "/", retries, "): ", last_error, " - retrying")
         Sys.sleep(5 * attempt)
@@ -203,12 +210,17 @@ PrepareBioMarts <- function(SPECIE) {
   # ListOfEnsemblSpecies <- biomaRt::listDatasets(ensembl)
   # ListOfEnsemblArchives <- biomaRt::listEnsemblArchives()
   #
+  # BioMart pins follow Bgee release 16.0: a pin is only valid if the dataset's gene IDs match the IDs
+  # in the Bgee release (measured 2026-12-08, see ENVIRONMENT.md):
+  #   Dog ROS_Cfam_1.0 100 %, Chicken GRCg7b 100 %, Rat mRatBN7.2 (Ensembl 105-112 archives) 100 %,
+  #   Sheep Oar_v3.1 (archives apr2022/oct2022/may2024) 100 %, Cat Felis_catus_9.0 (apr2022) 100 %,
+  #   Cattle: Bgee 16.0 uses a newer annotation than any reachable BioMart; ARS-UCD2.0 matches 80 %.
   switch(SPECIE,
     Cat = {
       ensembl <- connect_ensembl_mart(
         dataset = "fcatus_gene_ensembl",
         hosts = c(
-          "https://may2021.archive.ensembl.org",
+          "https://apr2022.archive.ensembl.org",
           "https://www.ensembl.org"
         ),
         expected_version_pattern = "^Felis_catus_9\\.0$"
@@ -218,30 +230,32 @@ PrepareBioMarts <- function(SPECIE) {
       ensembl <- connect_ensembl_mart(
         dataset = "btaurus_gene_ensembl",
         hosts = c(
-          "https://may2021.archive.ensembl.org",
-          "https://www.ensembl.org"
+          "https://www.ensembl.org",
+          "https://sep2025.archive.ensembl.org"
         ),
-        expected_version_pattern = "^ARS-UCD1\\.2$"
+        expected_version_pattern = "^ARS-UCD2\\.0$"
       )
     },
     Chicken = {
       ensembl <- connect_ensembl_mart(
         dataset = "ggallus_gene_ensembl",
         hosts = c(
-          "https://apr2022.archive.ensembl.org",
-          "https://may2021.archive.ensembl.org"
+          NA_character_,
+          "https://www.ensembl.org",
+          "https://oct2022.archive.ensembl.org"
         ),
-        expected_version_pattern = "^GRCg6a$"
+        expected_version_pattern = "^bGalGal1\\.mat\\.broiler\\.GRCg7b$"
       )
     },
     Dog = {
       ensembl <- connect_ensembl_mart(
         dataset = "clfamiliaris_gene_ensembl",
         hosts = c(
-          "https://may2021.archive.ensembl.org",
-          "https://www.ensembl.org"
+          NA_character_,
+          "https://www.ensembl.org",
+          "https://sep2025.archive.ensembl.org"
         ),
-        expected_version_pattern = "^CanFam3\\.1$"
+        expected_version_pattern = "^ROS_Cfam_1\\.0$"
       )
     },
     Goat = {
@@ -375,26 +389,26 @@ PrepareBioMarts <- function(SPECIE) {
       ensembl <- connect_ensembl_mart(
         dataset = "rnorvegicus_gene_ensembl",
         hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
+          "https://jul2023.archive.ensembl.org",
+          "https://oct2022.archive.ensembl.org",
+          "https://feb2023.archive.ensembl.org",
+          "https://apr2022.archive.ensembl.org",
+          "https://jul2022.archive.ensembl.org",
+          "https://jan2024.archive.ensembl.org",
+          "https://may2024.archive.ensembl.org"
         ),
-        expected_version_pattern = "^GRCr8$"
+        expected_version_pattern = "^mRatBN7\\.2$"
       )
     },
     Sheep = {
       ensembl <- connect_ensembl_mart(
         dataset = "oaries_gene_ensembl",
         hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
+          "https://oct2022.archive.ensembl.org",
+          "https://apr2022.archive.ensembl.org",
+          "https://may2024.archive.ensembl.org"
         ),
-        expected_version_pattern = "^ARS-UI_Ramb_v3\\.0$"
+        expected_version_pattern = "^Oar_v3\\.1$"
       )
     },
     Turkey = {
@@ -435,10 +449,11 @@ PrepareBioMarts <- function(SPECIE) {
 
   # Add SPECIE specific gene lengths and map human ortholog onto animal genes
   SPECIE_ANNOTATION <- dplyr::left_join(SPECIE_ANNOTATION,
-    getBM_retry(
+    # BioMart can return identical duplicate rows; keep one per gene/position
+    dplyr::distinct(getBM_retry(
       attributes = c("ensembl_gene_id", "start_position", "end_position"),
       mart = ensembl
-    ),
+    )),
     by = "ensembl_gene_id"
   )
   SPECIE_ANNOTATION <-

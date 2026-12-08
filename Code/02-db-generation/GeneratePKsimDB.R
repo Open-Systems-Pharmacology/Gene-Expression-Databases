@@ -11,7 +11,8 @@
 #'   SPECIE        - Character. Species name (e.g., "Dog", "Human").
 #'   PATH          - Character. Output directory path. Default: current working directory.
 #'   ADME_ONLY     - Logical. If TRUE, only ADME genes are included. Default: TRUE.
-#'   RELEASE       - Character. Bgee release version (e.g., "15_2"). Default: "15_2".
+#'   RELEASE       - Character. Bgee release version (e.g., "16_0"). Default: "16_0".
+#                   Releases >= 16_0 need BgeeDB >= 2.40 (see ENVIRONMENT.md).
 #'   COMPUTE_IN_RAM- Logical. If TRUE, computation is performed in RAM. Default: FALSE.
 #'   (INCLUDE_RPKM  - Logical. If TRUE, RPKM values are estimated. Default: FALSE.)
 #'
@@ -25,7 +26,7 @@ GeneratePKsimDB <- function(
     SPECIE = "Rabbit",
     PATH = here::here(),
     ADME_ONLY = TRUE,
-    RELEASE = "15_2",
+    RELEASE = "16_0",
     COMPUTE_IN_RAM = TRUE,
     MIN_TPM = 1) {
   # MIN_TPM: minimum TPM for an expression value to be stored (Bgee release >= 14).
@@ -41,16 +42,16 @@ GeneratePKsimDB <- function(
   ### Dependencies ####
   switch(RELEASE,
     "13_2" = {
-      stop("Code was discontinued for Bgee release 13_2, try 15_2")
+      stop("Code was discontinued for Bgee release 13_2, try 16_0")
     },
     "14_0" = {
-      stop("Code was discontinued for Bgee release 14_0, try 15_2")
+      stop("Code was discontinued for Bgee release 14_0, try 16_0")
     },
     "14_1" = {
-      stop("Code was discontinued for Bgee release 14_1, try 15_2")
+      stop("Code was discontinued for Bgee release 14_1, try 16_0")
     },
     "14_2" = {
-      stop("Code was discontinued for Bgee release 14_2, try 15_2")
+      stop("Code was discontinued for Bgee release 14_2, try 16_0")
     },
     "15_0" = {
       message("Code was not tested for Bgee release 15_0")
@@ -59,16 +60,22 @@ GeneratePKsimDB <- function(
       message("Code was not tested for Bgee release 15_1")
     },
     "15_2" = {
-      message("Code was tested for Bgee release 15_2")
+      message(
+        "Bgee release 15_2 is the previous release: Dog/Cat/Cattle gene IDs then need ",
+        "archived Ensembl BioMarts that are no longer served (see ENVIRONMENT.md). Use 16_0."
+      )
+    },
+    "16_0" = {
+      message("Code was tested for Bgee release 16_0 (requires BgeeDB >= 2.40)")
     },
     {
       message(
         paste0(
           "Input Bgee release: ", RELEASE,
-          " was not recognized. Default: 15_2 is used instead"
+          " was not recognized. Default: 16_0 is used instead"
         )
       )
-      RELEASE <- "15_2"
+      RELEASE <- "16_0"
     }
   )
 

@@ -2,7 +2,7 @@
 
 ## Test Summary
 
-**Database**: GENEDB_dog_ADME_ONLY_BgeeRelease_15_2.expressionDB  
+**Database**: GENEDB_dog_ADME_ONLY_BgeeRelease_15_2 (pre-16.0 test run; historical).expressionDB  
 **Size**: 19.8 MB (vs. 906 MB human)  
 **Status**: ✅ **PASSED**
 
@@ -96,7 +96,7 @@ Result: ✅ PASS
 
 ### Parallel DB Generation (MakeAllDBs.R)
 
-**Dog-like databases** (18 PharmaSpecies + AnimalHealthSpecies):
+**Dog-like databases** (the 17 non-human species: 9 PharmaSpecies + 8 AnimalHealthSpecies):
 - Per-worker memory: ~30-50 MB typical query
 - Safe cluster memory: 1-2 GB (easily accommodated)
 - **Result**: ✅ Zero risk of OOM
