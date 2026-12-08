@@ -140,3 +140,30 @@ CREATE_TABLE <- list(
     c(unit = "TEXT", avg = "DOUBLE")
   )
 )
+
+
+# Helper: write an intermediate table into the working (Bgee) database using the column
+# types registered in CREATE_TABLE. Replaces the repeated
+# dbWriteTable(conn, name, as.data.frame(x), overwrite = TRUE, field.types = ...) blocks.
+write_tab <- function(conn, name, value, field_types = NULL) {
+  if (is.null(field_types)) {
+    field_types <- CREATE_TABLE$TYPE[CREATE_TABLE$TAB == name][[1]]
+  }
+  DBI::dbWriteTable(
+    conn = conn,
+    name = name,
+    value = as.data.frame(value),
+    overwrite = TRUE,
+    field.types = field_types
+  )
+}
+
+# Helper: remove double quotes from text columns of a table in place.
+strip_quotes <- function(conn, table, columns) {
+  for (column in columns) {
+    DBI::dbExecute(conn, sprintf(
+      "UPDATE %s SET %s = REPLACE(%s, '\"', '')", table, column, column
+    ))
+  }
+  invisible(NULL)
+}

@@ -163,7 +163,7 @@ GeneratePKsimDB <- function(
     rna_seq_selected <- BgeeDB::getSampleProcessedData(bgee)
     DBI::dbExecute(db_bgee_conn, 'UPDATE rna_seq SET "Anatomical.entity.name" = REPLACE("Anatomical.entity.name", \'"\', \'\')')
     DBI::dbExecute(db_bgee_conn, 'UPDATE rna_seq SET "Stage.name" = REPLACE("Stage.name", \'"\', \'\')')
-    DBI::dbExecute(db_bgee_conn, 'UPDATE rna_seq SET Strain = REPLACE(Strain, \'"\', \'\')')
+    strip_quotes(db_bgee_conn, "rna_seq", "Strain")
     already_loaded <- TRUE
   } else {
     already_loaded <- FALSE
@@ -439,7 +439,7 @@ GeneratePKsimDB <- function(
     overwrite = TRUE,
     field.types = c(data_source_id = "bigint", property = "text", property_value = "text")
   )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_properties SET property_value = REPLACE(property_value, \'"\', \'\')')
+  strip_quotes(db_bgee_conn, "tab_expression_data_properties", "property_value")
 
   if (COMPUTE_IN_RAM) {
     tab_expression_data_properties <- DBI::dbReadTable(db_bgee_conn, "tab_expression_data_properties")
@@ -462,13 +462,7 @@ GeneratePKsimDB <- function(
     dplyr::distinct() |>
     dplyr::collapse()
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_values",
-    value = as.data.frame(tab_expression_data_values),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_values"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_values", tab_expression_data_values)
 
   ### tab_expression_data_age_properties #
   print("Build tab_expression_data_age_properties")
@@ -482,13 +476,7 @@ GeneratePKsimDB <- function(
     ) |>
     dplyr::mutate(property = toupper(property))
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_age_properties",
-    value = as.data.frame(tab_expression_data_age_properties),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_age_properties"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_age_properties", tab_expression_data_age_properties)
 
   ### tab_expression_data_ages #
   print("Build tab_expression_data_ages")
@@ -501,60 +489,26 @@ GeneratePKsimDB <- function(
     dplyr::mutate(age = toupper(age)) |>
     dplyr::mutate(age_min = 0) |>
     dplyr::mutate(age_max = 0) |>
-    dplyr::mutate(age_max = base::rowSums(tibble::tibble(
-      a = matrix(stringr::str_detect(string = age, pattern = toupper("FIRST DECADE")) * 10, ncol = 1),
-      b = matrix(stringr::str_detect(string = age, pattern = toupper("SECOND DECADE")) * 20, ncol = 1),
-      c = matrix(stringr::str_detect(string = age, pattern = toupper("THIRD DECADE")) * 30, ncol = 1),
-      d = matrix(stringr::str_detect(string = age, pattern = toupper("FOURTH DECADE")) * 40, ncol = 1),
-      e = matrix(stringr::str_detect(string = age, pattern = toupper("FIFTH DECADE")) * 50, ncol = 1),
-      f = matrix(stringr::str_detect(string = age, pattern = toupper("SIXTH DECADE")) * 60, ncol = 1),
-      g = matrix(stringr::str_detect(string = age, pattern = toupper("SEVENTH DECADE")) * 70, ncol = 1),
-      h = matrix(stringr::str_detect(string = age, pattern = toupper("EIGHTH DECADE")) * 80, ncol = 1),
-      i = matrix(stringr::str_detect(string = age, pattern = toupper("NINTH DECADE")) * 90, ncol = 1),
-      j = matrix(stringr::str_detect(string = age, pattern = toupper("TENTH DECADE")) * 100, ncol = 1)
-    ), na.rm = TRUE)) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "FIRST MONTH", replacement = "1")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "SECOND MONTH", replacement = "2")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "THIRD MONTH", replacement = "3")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "FOURTH MONTH", replacement = "4")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "FIFTH MONTH", replacement = "5")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "SIXTH MONTH", replacement = "6")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "SEVENTH MONTH", replacement = "7")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "EIGHTH MONTH", replacement = "8")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "NINTH MONTH", replacement = "9")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "DAY 12", replacement = "12 DAY")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "DAY 14", replacement = "14 DAY")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "DAY 16", replacement = "16 DAY")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "DAY 20", replacement = "20 DAY")) |>
-    dplyr::mutate(age = stringr::str_replace(string = age, pattern = "DAY 21", replacement = "21 DAY"))
+    dplyr::mutate(age_max = age_decade_max(age)) |>
+    dplyr::mutate(age = normalize_age_text(age))
 
   tab_expression_data_ages <- tab_expression_data_ages |>
-    dplyr::mutate(age_min = base::rowSums(tibble::tibble(
-      a = matrix(readr::parse_number(stringr::str_extract(string = age, pattern = ("^[\\d].*DAY"))) / 365, ncol = 1),
-      b = matrix(readr::parse_number(stringr::str_extract(string = age, pattern = ("^[\\d].*WEEK"))) / 52, ncol = 1),
-      c = matrix(readr::parse_number(stringr::str_extract(string = age, pattern = ("^[\\d].*MONTH"))) / 12, ncol = 1),
-      d = matrix(readr::parse_number(stringr::str_extract(string = age, pattern = ("^[\\d].*YEAR"))), ncol = 1)
-    ), na.rm = TRUE))
-  tab_expression_data_ages <- tab_expression_data_ages |>
+    dplyr::mutate(age_min = age_start_in_years(age)) |>
     dplyr::mutate(age_median = 0) |>
     dplyr::mutate(age_mean = 0) |>
-    dplyr::mutate(age_max = dplyr::if_else(!(stringr::str_detect(string = age, pattern = toupper("DECADE"))), age_min, age_max)) |>
-    dplyr::mutate(age_min = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("FERTILIZATION")), -9 / 12 + age_min, age_min)) |>
-    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("FERTILIZATION")), -9 / 12 + age_max, age_max)) |>
-    dplyr::mutate(age_min = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("GESTATION")), -9 / 12 + age_min, age_min)) |>
-    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("GESTATION")), -9 / 12 + age_max, age_max)) |>
-    dplyr::mutate(age_min = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("EMBRYO")), -9 / 12 + age_min, age_min)) |>
-    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("EMBRYO")), -9 / 12 + age_max, age_max)) |>
-    dplyr::mutate(age_min = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("DECADE")), age_max - 10, age_min)) |>
-    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = toupper("DECADE")), age_max - 1, age_max))
+    dplyr::mutate(age_max = dplyr::if_else(!(stringr::str_detect(string = age, pattern = "DECADE")), age_min, age_max))
+  # prenatal stages are counted back from birth (9 months of gestation)
+  for (prenatal in c("FERTILIZATION", "GESTATION", "EMBRYO")) {
+    is_prenatal <- stringr::str_detect(string = tab_expression_data_ages$age, pattern = prenatal)
+    tab_expression_data_ages <- tab_expression_data_ages |>
+      dplyr::mutate(age_min = dplyr::if_else(is_prenatal, -9 / 12 + age_min, age_min)) |>
+      dplyr::mutate(age_max = dplyr::if_else(is_prenatal, -9 / 12 + age_max, age_max))
+  }
+  tab_expression_data_ages <- tab_expression_data_ages |>
+    dplyr::mutate(age_min = dplyr::if_else(stringr::str_detect(string = age, pattern = "DECADE"), age_max - 10, age_min)) |>
+    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = "DECADE"), age_max - 1, age_max))
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_ages",
-    value = as.data.frame(tab_expression_data_ages),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_ages"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_ages", tab_expression_data_ages)
 
   ### tab_expression_data_bases #
   print("Build tab_expression_data_bases")
@@ -580,13 +534,7 @@ GeneratePKsimDB <- function(
   tab_expression_data_bases <-
     dplyr::left_join(tab_expression_data_bases, DataAnnotation, copy = TRUE)
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_bases",
-    value = as.data.frame(tab_expression_data_bases),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_bases"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_bases", tab_expression_data_bases)
 
   ### tab_expression_data_gender_properties #
   print("Build tab_expression_data_gender_properties")
@@ -601,14 +549,8 @@ GeneratePKsimDB <- function(
     dplyr::mutate(property = toupper(property)) |>
     dplyr::distinct()
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_gender_properties",
-    value = as.data.frame(tab_expression_data_gender_properties),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_gender_properties"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_gender_properties SET property_value = REPLACE(property_value, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_gender_properties", tab_expression_data_gender_properties)
+  strip_quotes(db_bgee_conn, "tab_expression_data_gender_properties", "property_value")
 
   ### tab_expression_data_genders #
   print("Build tab_expression_data_genders")
@@ -617,13 +559,7 @@ GeneratePKsimDB <- function(
     dplyr::distinct() |>
     dplyr::mutate(information = paste0("A ", gender, " individual or population"))
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_genders",
-    value = as.data.frame(tab_expression_data_genders),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_genders"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_genders", tab_expression_data_genders)
 
   ### tab_expression_data_health_state #
   print("Build tab_expression_data_health_state")
@@ -632,15 +568,8 @@ GeneratePKsimDB <- function(
     dplyr::distinct() |>
     dplyr::mutate(information = paste("This refers to data from '", health_state, "' individual.", sep = ""))
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_health_state",
-    value = as.data.frame(tab_expression_data_health_state),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_health_state"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_health_state SET health_state = REPLACE(health_state, \'"\', \'\')')
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_health_state SET information = REPLACE(information, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_health_state", tab_expression_data_health_state)
+  strip_quotes(db_bgee_conn, "tab_expression_data_health_state", c("health_state", "information"))
 
   ### tab_expression_data_health_state_properties #
   print("Build tab_expression_data_health_state_properties")
@@ -650,15 +579,8 @@ GeneratePKsimDB <- function(
     dplyr::mutate(property = "HEALTH_STATE") |>
     dplyr::mutate(property_value = health_state)
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_health_state_properties",
-    value = as.data.frame(tab_expression_data_health_state_properties),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_health_state_properties"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_health_state_properties SET health_state = REPLACE(health_state, \'"\', \'\')')
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_health_state_properties SET property_value = REPLACE(property_value, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_health_state_properties", tab_expression_data_health_state_properties)
+  strip_quotes(db_bgee_conn, "tab_expression_data_health_state_properties", c("health_state", "property_value"))
 
   ### tab_expression_data_records #
   print("Build tab_expression_data_records")
@@ -691,19 +613,12 @@ GeneratePKsimDB <- function(
     # collect() |>
     dplyr::relocate(age_id, .after = tidyselect::last_col())
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_records",
-    value = as.data.frame(tab_expression_data_records),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_records"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_records SET tissue = REPLACE(tissue, \'"\', \'\')')
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_records SET health_state = REPLACE(health_state, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_records", tab_expression_data_records)
+  strip_quotes(db_bgee_conn, "tab_expression_data_records", c("tissue", "health_state"))
 
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_age_properties SET property_value = REPLACE(property_value, \'"\', \'\')')
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_ages_tmp SET age = REPLACE(age, \'"\', \'\')')
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_ages SET age = REPLACE(age, \'"\', \'\')')
+  strip_quotes(db_bgee_conn, "tab_expression_data_age_properties", "property_value")
+  strip_quotes(db_bgee_conn, "tab_expression_data_ages_tmp", "age")
+  strip_quotes(db_bgee_conn, "tab_expression_data_ages", "age")
 
   ### tab_expression_data_sample_source_properties #
   print("Build tab_expression_data_sample_source_properties")
@@ -715,13 +630,8 @@ GeneratePKsimDB <- function(
     dplyr::mutate(sample_source = "TISSUE") |>
     dplyr::arrange(property_value)
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn, name = "tab_expression_data_sample_source_properties",
-    value = as.data.frame(tab_expression_data_sample_source_properties),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_sample_source_properties"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_sample_source_properties SET property_value = REPLACE(property_value, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_sample_source_properties", tab_expression_data_sample_source_properties)
+  strip_quotes(db_bgee_conn, "tab_expression_data_sample_source_properties", "property_value")
 
   ### tab_expression_data_sample_sources #
   print("Build tab_expression_data_sample_sources")
@@ -736,12 +646,7 @@ GeneratePKsimDB <- function(
       )
     )
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn, name = "tab_expression_data_sample_sources",
-    value = as.data.frame(tab_expression_data_sample_sources),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_sample_sources"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_sample_sources", tab_expression_data_sample_sources)
 
   ### tab_expression_data_tissue_properties #
   print("Build tab_expression_data_tissue_properties")
@@ -752,14 +657,8 @@ GeneratePKsimDB <- function(
     dplyr::mutate(property = "TISSUE") |>
     dplyr::arrange(property_value)
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn, name = "tab_expression_data_tissue_properties",
-    value = as.data.frame(tab_expression_data_tissue_properties),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_tissue_properties"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_tissue_properties SET property_value = REPLACE(property_value, \'"\', \'\')')
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_tissue_properties SET tissue = REPLACE(tissue, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_tissue_properties", tab_expression_data_tissue_properties)
+  strip_quotes(db_bgee_conn, "tab_expression_data_tissue_properties", c("property_value", "tissue"))
 
   ### tab_expression_data_tissues #
   print("Build tab_expression_data_tissues")
@@ -769,13 +668,8 @@ GeneratePKsimDB <- function(
     dplyr::mutate(information = "Organ") |>
     dplyr::arrange(tissue)
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn, name = "tab_expression_data_tissues",
-    value = as.data.frame(tab_expression_data_tissues),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_tissues"][[1]]
-  )
-  DBI::dbExecute(db_bgee_conn, 'UPDATE tab_expression_data_tissues SET tissue = REPLACE(tissue, \'"\', \'\')')
+  write_tab(db_bgee_conn, "tab_expression_data_tissues", tab_expression_data_tissues)
+  strip_quotes(db_bgee_conn, "tab_expression_data_tissues", "tissue")
 
   ### tab_expression_data_units #
   print("Build tab_expression_data_units")
@@ -794,13 +688,7 @@ GeneratePKsimDB <- function(
     )
   )
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_expression_data_units",
-    value = as.data.frame(tab_expression_data_units),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_expression_data_units"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_expression_data_units", tab_expression_data_units)
 
   ### tab_gene_names #
   print("Build tab_gene_names")
@@ -833,13 +721,7 @@ GeneratePKsimDB <- function(
     dplyr::mutate(name_type = toupper(name_type)) |>
     dplyr::arrange(gene_id)
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_gene_names",
-    value = as.data.frame(tab_gene_names),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_gene_names"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_gene_names", tab_gene_names)
 
   ### tab_gene_name_types #
   print("Build tab_gene_name_types")
@@ -849,13 +731,7 @@ GeneratePKsimDB <- function(
     dplyr::mutate(information = paste0("The identifier '", name_type, "' is based on the Cran R biomaRt package.")) #|>
   # dplyr::compute()
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_gene_name_types",
-    value = as.data.frame(tab_gene_name_types),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_gene_name_types"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_gene_name_types", tab_gene_name_types)
 
   ### tab_gene_variants #
 
@@ -865,13 +741,7 @@ GeneratePKsimDB <- function(
     dplyr::select(gene_id) |>
     dplyr::distinct()
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_genes",
-    value = as.data.frame(tab_genes),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_genes"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_genes", tab_genes)
 
   ### tab_global_statistics #
   print("Build tab_global_statistics")
@@ -887,13 +757,7 @@ GeneratePKsimDB <- function(
     dplyr::select(unit, avg) |>
     dplyr::distinct()
 
-  DBI::dbWriteTable(
-    conn = db_bgee_conn,
-    name = "tab_global_statistics",
-    value = as.data.frame(tab_global_statistics),
-    overwrite = TRUE,
-    field.types = CREATE_TABLE$TYPE[CREATE_TABLE$TAB == "tab_global_statistics"][[1]]
-  )
+  write_tab(db_bgee_conn, "tab_global_statistics", tab_global_statistics)
 
   ##### Write data into PK-Sim expression database #####
   print(paste0("Write '", SPECIE, "' data into PK-Sim expression database"))
@@ -912,12 +776,6 @@ GeneratePKsimDB <- function(
   #  tab_dts_properties <- tab_dts_properties |>
   #  dplyr::mutate(table_name = tolower(table_name),
   #                column_name = tolower(column_name))
-  # Files <- ls(pattern = "^tab_.{4}")
-  # Files <- Files[-c(grep(x = Files, pattern = "_tmp"))]
-  # Files <- Files[-c(grep(x = Files, pattern = "_TMP"))]
-  # Files <- DBI::dbListTables(db_bgee_conn)
-  # Files <- Files[grep(x = Files, pattern = "^TAB_.{4}")]
-
   # Connect to SQLite db
   DB_Tables <- DBI::dbListTables(db_PKsim_conn)
   DB_Object <- DBI::dbListObjects(db_PKsim_conn)

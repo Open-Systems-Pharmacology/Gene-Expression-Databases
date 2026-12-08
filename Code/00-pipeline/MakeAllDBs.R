@@ -12,6 +12,7 @@ RELEASE <- "15_2"
 source(paste0(PATH, "/Code/03-helpers/helper_All_Bgee_organs.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
 source(paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R"))
 source(paste0(PATH, "/Code/02-db-generation/GeneratePKsimDB.R")) # Main code
 
@@ -182,7 +183,10 @@ foreach::foreach(
   .export = c("PharmaSpecies", "RELEASE", "PATH",
               "GeneratePKsimDB", "ALL_SPECIE",
               "SPECIES_INFO", "get_species_info", "get_species_latin",
-              "CREATE_TABLE", "VIEW_TABLE", "INDIZES"),
+              "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
+              "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
+              ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
+              "age_start_in_years"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
@@ -214,7 +218,10 @@ foreach::foreach(
   .export = c("AnimalHealthSpecies", "RELEASE", "PATH",
               "GeneratePKsimDB", "ALL_SPECIE",
               "SPECIES_INFO", "get_species_info", "get_species_latin",
-              "CREATE_TABLE", "VIEW_TABLE", "INDIZES"),
+              "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
+              "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
+              ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
+              "age_start_in_years"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
