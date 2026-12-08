@@ -13,7 +13,7 @@ source(paste0(PATH, "/Code/03-helpers/helper_DB_Connect.R"))
 # Load tab_container_tissue.txt
 assign(
   x = "tab_container_tissue",
-  value = tibble::tibble(read.table(paste0(PATH, "/Code/tab_container_tissue.txt"),
+  value = tibble::tibble(read.table(paste0(PATH, "/Code/03-helpers/tab_container_tissue.txt"),
     header = 1, sep = "\t", quote = '"'
   ))
 )

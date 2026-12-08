@@ -45,18 +45,11 @@ test_that("records_filter and unit_filter work", {
   expect_equal(nrow(get_expression_data_by_gene_id(1, conn, unit_filter = "RPKM")), 0)
 })
 
-test_that("get_hint returns empty string when missing", {
+test_that("get_hint returns the information text or empty string", {
   conn <- make_fixture_conn(); on.exit(DBI::dbDisconnect(conn))
-  DBI::dbWriteTable(conn, "tab_tissue_hint", data.frame(tissue = "liver", INFORMATION = "Liver info"))
-  expect_equal(get_hint(conn, "tab_tissue_hint", "tissue", "liver"), "Liver info")
-  expect_equal(get_hint(conn, "tab_tissue_hint", "tissue", "none"), "")
-})
-
-test_that("get_database_rec_properties returns property strings", {
-  conn <- make_fixture_conn(); on.exit(DBI::dbDisconnect(conn))
-  DBI::dbWriteTable(conn, "tab_database_rec_properties", data.frame(
-    data_base = "Bgee", data_base_rec_id = "GTEx_1", PROPERTY = "k", PROPERTY_VALUE = "v"))
-  expect_equal(get_database_rec_properties(conn, "Bgee", "GTEx_1"), "k: v")
+  DBI::dbWriteTable(conn, "QRY_TISSUE_HINT", data.frame(tissue = "LIVER", information = "Organ"))
+  expect_equal(get_hint(conn, "QRY_TISSUE_HINT", "tissue", "LIVER"), "Organ")
+  expect_equal(get_hint(conn, "QRY_TISSUE_HINT", "tissue", "none"), "")
 })
 
 test_that("validate_query errors on missing columns", {

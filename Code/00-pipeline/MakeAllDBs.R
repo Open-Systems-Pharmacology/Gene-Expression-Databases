@@ -1,7 +1,5 @@
 # Preparations to run the script ###
-# free workspace
-rm(list = ls())
-
+# (no rm(list = ls()): do not wipe the caller's workspace when this script is source()'d)
 # set working and export directory
 setwd(here::here())
 PATH <- getwd()
@@ -20,6 +18,21 @@ source(paste0(PATH, "/Code/02-db-generation/GeneratePKsimDB.R")) # Main code
 # set timeout to enable download of large files ####
 # is needed to allow download of large data sets
 options(timeout = 60 * 60 * 2)  # 2 hours — sufficient for large Bgee downloads
+
+# Fail fast: the compression step at the end of the pipeline needs bash ####
+if (.Platform$OS.type == "windows" &&
+    system("bash --version", ignore.stdout = TRUE, ignore.stderr = TRUE) != 0L) {
+  stop(
+    "bash is not available on PATH. Install Git for Windows (https://gitforwindows.org/) ",
+    "or WSL and make sure 'bash' is accessible before running this pipeline."
+  )
+}
+
+# Number of parallel workers: never exceed the available cores (each job is RAM hungry,
+# oversubscription makes the whole pipeline slower) ####
+n_workers <- function(n_jobs) {
+  max(1L, min(as.integer(n_jobs), parallel::detectCores(logical = FALSE), na.rm = TRUE))
+}
 
 # depending on your system you might need to set a proxy to enable data download
 # Sys.setenv("http_proxy" = "http://PROXY:PORT")
@@ -161,9 +174,9 @@ if (biomart_cache_complete) {
 # make PKsimDB for pharmacological species and their ADME genes ####
 # run with foreach in parallel
 library(foreach)
-cl <- parallel::makePSOCKcluster(length(PharmaSpecies))
+cl <- parallel::makePSOCKcluster(n_workers(length(PharmaSpecies)))
 on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
-doParallel::registerDoParallel(cl, cores = length(PharmaSpecies))
+doParallel::registerDoParallel(cl, cores = n_workers(length(PharmaSpecies)))
 foreach::foreach(
   mol = seq_along(PharmaSpecies),
   .export = c("PharmaSpecies", "RELEASE", "PATH",
@@ -192,9 +205,9 @@ foreach::foreach(
 # run with foreach in parallel
 library(foreach)
 # make PKsimDB for animal health species and their ADME genes ####
-cl <- parallel::makePSOCKcluster(length(AnimalHealthSpecies))
+cl <- parallel::makePSOCKcluster(n_workers(length(AnimalHealthSpecies)))
 on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
-doParallel::registerDoParallel(cl, cores = length(AnimalHealthSpecies))
+doParallel::registerDoParallel(cl, cores = n_workers(length(AnimalHealthSpecies)))
 foreach::foreach(
   mol = seq_along(AnimalHealthSpecies),
   .export = c("AnimalHealthSpecies", "RELEASE", "PATH",

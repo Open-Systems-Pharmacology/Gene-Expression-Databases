@@ -154,7 +154,8 @@ GeneratePKsimDB <- function(
     Sheep = {
       SPECIE_LAT <- "Ovis_aries"
       DATASET <- "oaries_gene_ensembl"
-    }
+    },
+    stop("Unsupported SPECIE '", SPECIE, "'.")
   )
 
   print(getwd())

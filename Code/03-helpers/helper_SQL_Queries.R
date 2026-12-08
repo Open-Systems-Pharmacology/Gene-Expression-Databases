@@ -118,46 +118,22 @@ get_container_tissue_mapping <- function(conn) {
 }
 
 # Helper: get hint information
-# Uses lazy evaluation and SQL WHERE clause to fetch only required rows
+# `table_name` is a hint view of the current schema (QRY_TISSUE_HINT, QRY_GENDER_HINT,
+# QRY_HEALTH_STATE_HINT, QRY_SAMPLE_SOURCE_HINT, QRY_UNIT_HINT, QRY_NAME_TYPE_HINT);
+# each exposes the key column and an `information` column. Returns "" if nothing found.
 get_hint <- function(conn, table_name, column, value) {
-  table <- dplyr::tbl(conn, table_name)
-  info <- table |>
+  info <- dplyr::tbl(conn, table_name) |>
     dplyr::filter(.data[[column]] == !!value) |>
     dplyr::collect()
-  if (nrow(info) == 0 || !"INFORMATION" %in% colnames(info)) {
+  info_col <- intersect(c("information", "INFORMATION"), colnames(info))
+  if (nrow(info) == 0 || length(info_col) == 0) {
     return("")
   }
-  info$INFORMATION[1]
+  info[[info_col[1]]][1]
 }
 # Example usage:
-# gender_hint <- get_hint(conn, "tab_gender_hint", "gender", "male")
-# tissue_hint <- get_hint(conn, "tab_tissue_hint", "tissue", "liver")
-# health_state_hint <- get_hint(conn, "tab_health_state_hint", "health_state", "healthy")
-# sample_source_hint <- get_hint(conn, "tab_sample_source_hint", "sample_source", "blood")
-# unit_hint <- get_hint(conn, "tab_unit_hint", "unit", "TPM")
-# name_type_hint <- get_hint(conn, "tab_name_type_hint", "name_type", "symbol")
-
-# Helper: get database record properties
-# Uses lazy evaluation and SQL WHERE clauses for efficient filtering
-get_database_rec_properties <- function(conn, database, rec_id) {
-  dplyr::tbl(conn, "tab_database_rec_properties") |>
-    dplyr::filter(data_base == !!database, data_base_rec_id == !!rec_id) |>
-    dplyr::mutate(property_string = paste(PROPERTY, PROPERTY_VALUE, sep = ": ")) |>
-    dplyr::collect() |>
-    dplyr::pull(property_string)
-}
-
-# Helper: get database record infos
-# Uses lazy evaluation and SQL WHERE clauses for efficient filtering
-get_database_rec_infos <- function(conn, database, rec_id) {
-  dplyr::tbl(conn, "tab_database_rec_info") |>
-    dplyr::filter(data_base == !!database, data_base_rec_id == !!rec_id) |>
-    dplyr::select(-data_base, -data_base_rec_id) |>
-    dplyr::collect() |>
-    tidyr::pivot_longer(everything(), names_to = "column", values_to = "value") |>
-    dplyr::mutate(info_string = paste(column, value, sep = ": ")) |>
-    dplyr::pull(info_string)
-}
+# tissue_hint <- get_hint(conn, "QRY_TISSUE_HINT", "tissue", "LIVER")
+# unit_hint <- get_hint(conn, "QRY_UNIT_HINT", "unit", "TPM")
 
 # Helper: validate query columns
 # Uses DBI::dbListFields() to check columns without loading table data
@@ -167,9 +143,4 @@ validate_query <- function(conn, table_name, columns) {
   if (length(missing) > 0) {
     stop(paste("Missing columns in", table_name, ":", paste(missing, collapse = ", ")))
   }
-}
-
-# Helper: clear cache (if using environments or lists for caching)
-clear_cache <- function(cache_env) {
-  rm(list = ls(envir = cache_env), envir = cache_env)
 }
