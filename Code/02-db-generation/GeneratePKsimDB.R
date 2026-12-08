@@ -78,85 +78,8 @@ GeneratePKsimDB <- function(
 
   #### Load experimental data from bgee ####
   # listBgeeSpecies(ordering = 1)
-  switch(SPECIE,
-    #### Clinical specie ####
-    Human = {
-      SPECIE_LAT <- "Homo_sapiens"
-      DATASET <- "hsapiens_gene_ensembl"
-    },
-    #### Pre-clinical species ####
-    Monkey_mulatta = {
-      SPECIE_LAT <- "Macaca_mulatta"
-      DATASET <- "mmulatta_gene_ensembl"
-    },
-    Monkey_fascicularis = {
-      SPECIE_LAT <- "Macaca_fascicularis"
-      DATASET <- "mfascicularis_gene_ensembl"
-    },
-    Monkey_PigTailed = {
-      SPECIE_LAT <- "Macaca_nemestrina"
-      DATASET <- "mnemestrina_gene_ensembl"
-    },
-    Minipig = {
-      SPECIE_LAT <- "Sus_scrofa"
-      DATASET <- "sscrofa_gene_ensembl"
-    },
-    Dog = {
-      SPECIE_LAT <- "Canis_lupus_familiaris"
-      DATASET <- "cfamiliaris_gene_ensembl"
-    },
-    Mouse = {
-      SPECIE_LAT <- "Mus_musculus"
-      DATASET <- "mmusculus_gene_ensembl"
-    },
-    Rat = {
-      SPECIE_LAT <- "Rattus_norvegicus"
-      DATASET <- "rnorvegicus_gene_ensembl"
-    },
-    Rabbit = {
-      SPECIE_LAT <- "Oryctolagus_cuniculus"
-      DATASET <- "ocuniculus_gene_ensembl"
-    },
-    #### Animal health relevant species ####
-    Zebrafish = {
-      SPECIE_LAT <- "Danio_rerio"
-      DATASET <- "drerio_gene_ensembl"
-    },
-    Cattle = {
-      SPECIE_LAT <- "Bos_taurus"
-      DATASET <- "btaurus_gene_ensembl"
-    },
-    Horse = {
-      SPECIE_LAT <- "Equus_caballus"
-      DATASET <- "ecaballus_gene_ensembl"
-    },
-    Cat = {
-      SPECIE_LAT <- "Felis_catus"
-      DATASET <- "fcatus_gene_ensembl"
-    },
-    Guineapig = {
-      SPECIE_LAT <- "Cavia_porcellus"
-      DATASET <- "cporcellus_gene_ensembl"
-    },
-    Chicken = {
-      SPECIE_LAT <- "Gallus_gallus"
-      DATASET <- "ggallus_gene_ensembl"
-    },
-    # new species with Bgee > 15_0
-    Turkey = {
-      SPECIE_LAT <- "Meleagris_gallopavo"
-      DATASET <- "mgallopavo_gene_ensembl"
-    },
-    Goat = {
-      SPECIE_LAT <- "Capra_hircus"
-      DATASET <- "chircus_gene_ensembl"
-    },
-    Sheep = {
-      SPECIE_LAT <- "Ovis_aries"
-      DATASET <- "oaries_gene_ensembl"
-    },
-    stop("Unsupported SPECIE '", SPECIE, "'.")
-  )
+  # species -> Latin name / Ensembl dataset from the single table in helper_Species.R
+  SPECIE_LAT <- get_species_latin(SPECIE)
 
   print(getwd())
   dir.create(file.path(PATH, "BgeeDBs"), recursive = TRUE, showWarnings = FALSE)
