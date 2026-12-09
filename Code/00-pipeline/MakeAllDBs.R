@@ -60,7 +60,9 @@ expected_tables <- c(
 )
 biomart_cache_complete <- FALSE
 existing_tables <- character(0)
-current_biomart_cache_key <- compute_biomart_cache_key()
+current_biomart_cache_key <- compute_biomart_cache_key(
+  processing_files = paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R")
+)
 stored_biomart_cache_key <- ""
 has_expected_tables <- FALSE
 

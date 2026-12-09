@@ -2,10 +2,29 @@
 # The cache is only trusted if it was built with the same pinned configuration
 # (datasets, hosts, expected assembly versions) as the current helper_BioMart_Pins.R.
 
-# Fingerprint of the complete pin configuration (species, dataset, EVERY host in order, expected
-# assembly) from helper_BioMart_Pins.R. Hashing the structured entries instead of the source text means
-# host strings, NA default hosts and version patterns can not be missed, and comment edits do not matter.
-compute_biomart_cache_key <- function(entries = get_biomart_entries()) {
+# Source text of a file as it matters for the key: full-line comments, blank lines and
+# indentation / repeated blanks are dropped, so documentation and formatting edits do not
+# invalidate the cache, while every code edit does.
+normalize_source_for_key <- function(file) {
+  if (!file.exists(file)) {
+    stop("File for the BioMart cache key not found: ", file, call. = FALSE)
+  }
+  lines <- readLines(file, warn = FALSE)
+  lines <- lines[!grepl("^\\s*#", lines)]
+  lines <- gsub("\\s+", " ", trimws(lines))
+  lines[nzchar(lines)]
+}
+
+# Fingerprint of everything that determines the content of the cached annotation tables:
+#  1. the complete pin configuration (species, dataset, EVERY host in order, expected assembly)
+#     from helper_BioMart_Pins.R, and
+#  2. the processing code in `processing_files` (default: PrepareBioMarts.R), i.e. the downloaded
+#     attributes, the homolog join, the string cleaning and the ADME gene pattern list.
+# Hashing structured pin entries means host strings, NA default hosts and version patterns can
+# not be missed; hashing the processing code means changed annotations are never served from a
+# stale cache. Any code edit in these files therefore triggers a (slow) BioMart refresh.
+compute_biomart_cache_key <- function(entries = get_biomart_entries(),
+                                      processing_files = character()) {
   if (length(entries) == 0) {
     return("")
   }
@@ -17,10 +36,13 @@ compute_biomart_cache_key <- function(entries = get_biomart_entries()) {
       sep = "|"
     )
   }, character(1))
+  processing_lines <- unlist(lapply(processing_files, function(file) {
+    c(paste0("## ", basename(file)), normalize_source_for_key(file))
+  }))
 
   tmp <- tempfile("biomart-cache-key-")
   on.exit(unlink(tmp), add = TRUE)
-  writeLines(sort(config_lines), tmp, useBytes = TRUE)
+  writeLines(c(sort(config_lines), processing_lines), tmp, useBytes = TRUE)
   as.character(unname(tools::md5sum(tmp)))
 }
 

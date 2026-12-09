@@ -34,6 +34,32 @@ test_that("cache key is stable and independent of entry order", {
   expect_identical(k, compute_biomart_cache_key(rev(entries)))
 })
 
+test_that("cache key covers the processing code, not only the pins", {
+  src <- tempfile(fileext = ".R"); on.exit(unlink(src), add = TRUE)
+  writeLines(c("# header", "attrs <- c(\"ensembl_gene_id\", \"start_position\")",
+               "ADMEgene <- c(\"^CYP\", \"^UGT\")"), src)
+  k <- compute_biomart_cache_key(processing_files = src)
+  expect_false(identical(k, compute_biomart_cache_key()))
+
+  # downloaded attributes changed
+  writeLines(c("# header", "attrs <- c(\"ensembl_gene_id\", \"end_position\")",
+               "ADMEgene <- c(\"^CYP\", \"^UGT\")"), src)
+  expect_false(identical(k, compute_biomart_cache_key(processing_files = src)))
+
+  # ADME pattern list changed
+  writeLines(c("# header", "attrs <- c(\"ensembl_gene_id\", \"start_position\")",
+               "ADMEgene <- c(\"^CYP\", \"^UGT\", \"^SULT\")"), src)
+  expect_false(identical(k, compute_biomart_cache_key(processing_files = src)))
+
+  # comments, blank lines and indentation do not matter
+  writeLines(c("# another header", "", "attrs   <-  c(\"ensembl_gene_id\", \"start_position\")",
+               "  # note", "ADMEgene <- c(\"^CYP\", \"^UGT\")"), src)
+  expect_identical(k, compute_biomart_cache_key(processing_files = src))
+
+  expect_error(compute_biomart_cache_key(processing_files = file.path(tempdir(), "missing.R")),
+               "not found")
+})
+
 test_that("empty pin list yields empty key", {
   expect_identical(compute_biomart_cache_key(list()), "")
 })
