@@ -8,10 +8,22 @@
 )
 
 # ordered, applied one after the other
+# Gestation stages: "<ordinal> MONTH OF GESTATION" is the n-th month after conception, i.e. it starts
+# (n - 1) months after conception; "<ordinal> TRIMESTER OF GESTATION" starts 0 / 3 / 6 months after
+# conception. The unit is kept ("MONTH") so that age_start_in_years() can parse the number.
 .AGE_TEXT_REPLACEMENTS <- c(
-  "FIRST MONTH" = "1", "SECOND MONTH" = "2", "THIRD MONTH" = "3", "FOURTH MONTH" = "4",
-  "FIFTH MONTH" = "5", "SIXTH MONTH" = "6", "SEVENTH MONTH" = "7", "EIGHTH MONTH" = "8",
-  "NINTH MONTH" = "9",
+  "FIRST MONTH OF GESTATION" = "0 MONTH OF GESTATION", "SECOND MONTH OF GESTATION" = "1 MONTH OF GESTATION",
+  "THIRD MONTH OF GESTATION" = "2 MONTH OF GESTATION", "FOURTH MONTH OF GESTATION" = "3 MONTH OF GESTATION",
+  "FIFTH MONTH OF GESTATION" = "4 MONTH OF GESTATION", "SIXTH MONTH OF GESTATION" = "5 MONTH OF GESTATION",
+  "SEVENTH MONTH OF GESTATION" = "6 MONTH OF GESTATION", "EIGHTH MONTH OF GESTATION" = "7 MONTH OF GESTATION",
+  "NINTH MONTH OF GESTATION" = "8 MONTH OF GESTATION",
+  "FIRST TRIMESTER OF GESTATION" = "0 MONTH TRIMESTER OF GESTATION",
+  "SECOND TRIMESTER OF GESTATION" = "3 MONTH TRIMESTER OF GESTATION",
+  "THIRD TRIMESTER OF GESTATION" = "6 MONTH TRIMESTER OF GESTATION",
+  # other ordinal months (unit kept)
+  "FIRST MONTH" = "1 MONTH", "SECOND MONTH" = "2 MONTH", "THIRD MONTH" = "3 MONTH", "FOURTH MONTH" = "4 MONTH",
+  "FIFTH MONTH" = "5 MONTH", "SIXTH MONTH" = "6 MONTH", "SEVENTH MONTH" = "7 MONTH", "EIGHTH MONTH" = "8 MONTH",
+  "NINTH MONTH" = "9 MONTH",
   "DAY 12" = "12 DAY", "DAY 14" = "14 DAY", "DAY 16" = "16 DAY", "DAY 20" = "20 DAY",
   "DAY 21" = "21 DAY"
 )
@@ -29,7 +41,7 @@ age_decade_max <- function(age) {
   rowSums(matrix(hits, nrow = length(age)), na.rm = TRUE)
 }
 
-# "FIRST MONTH" -> "1", "DAY 12" -> "12 DAY", ...
+# "SECOND MONTH OF GESTATION" -> "1 MONTH OF GESTATION", "DAY 12" -> "12 DAY", ...
 normalize_age_text <- function(age) {
   for (pattern in names(.AGE_TEXT_REPLACEMENTS)) {
     age <- stringr::str_replace(string = age, pattern = pattern, replacement = .AGE_TEXT_REPLACEMENTS[[pattern]])
@@ -48,4 +60,14 @@ age_start_in_years <- function(age) {
     numeric(length(age))
   )
   rowSums(matrix(parts, nrow = length(age)), na.rm = TRUE)
+}
+
+# Length of the stage in years for stages that cover a period: one month for "<n> MONTH OF GESTATION",
+# one quarter for "TRIMESTER OF GESTATION", 0 for all other stages (point value). Expects normalized text.
+age_span_years <- function(age) {
+  dplyr::case_when(
+    stringr::str_detect(age, "TRIMESTER OF GESTATION") ~ 3 / 12,
+    stringr::str_detect(age, "MONTH OF GESTATION") ~ 1 / 12,
+    TRUE ~ 0
+  )
 }
