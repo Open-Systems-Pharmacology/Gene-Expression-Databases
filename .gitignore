@@ -53,6 +53,7 @@ PK-Sim DBs/Mouse/GENEDB_mouse_ADME_ONLY_BgeeRelease_15_2.expressionDB.tar.gz
 memory-bank/
 
 # Generated qualification outputs and run artifacts are published with the GitHub release, not committed
+# (the 118 already tracked files are removed from the index in the qualification PR #17)
 Code/04-qualification/results/
 Code/04-qualification/**/02_data/
 Code/04-qualification/**/03_plots/

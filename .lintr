@@ -1,5 +1,6 @@
 linters: linters_with_defaults(
-    object_name_linter(styles = "camelCase"),
+    object_name_linter(styles = c("camelCase", "SNAKE_CASE")),
+    return_linter(return_style = "explicit"),
     line_length_linter(80L),
     cyclocomp_linter(complexity_limit = 15L)
   )

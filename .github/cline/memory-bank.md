@@ -127,7 +127,7 @@ User Instructions:
 2. Try to argue against your own output and see if you can find any flaws. If so, address them. Walk me through the process.
 3. What additional input do you need from me to help you write better output?
 4. Memory Bank Files must always be updated without asking the user.
-5. Anytime we build a github action, we are to use the sanofi shared arc runners using the following tag: runs-on: ['atmos-aws-arc-runner-set']
+5. GitHub Actions in this repository use GitHub-hosted runners (`ubuntu-latest`); never an internal runner label.
 
 # Universal Standards for Terraform and Python Projects
 

@@ -7,8 +7,9 @@ on:
 
 jobs:
   parse-check:
-    # shared ARC runner policy (issue #19)
-    runs-on: ['atmos-aws-arc-runner-set']
+    # GitHub-hosted runner: the Sanofi ARC runner label is not available to
+    # this public OSP repository (jobs stayed queued).
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2

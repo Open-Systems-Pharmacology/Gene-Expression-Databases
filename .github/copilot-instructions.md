@@ -5,7 +5,7 @@ Tool-agnostic instructions for contributors and coding assistants working on Gen
 
 - Coding standards, collaboration rules and the PR checklist: [CONTRIBUTING.md](../CONTRIBUTING.md), which
   links the OSP R development resources (coding standards, best practices, collaboration guide).
-- R specifics of this repository: [R.md](R.md).
+- R standards and repository-specific rules: [CONTRIBUTING.md](../CONTRIBUTING.md).
 - Tool-specific material (e.g. the Cline memory-bank workflow) lives in [cline/](cline/).
 
 ## Reproducibility guardrails (Bgee + BioMart)
@@ -34,8 +34,9 @@ These rules apply to changes in `Code/01-biomart-prep/`, `Code/02-db-generation/
   (species coverage, version guards, representative checks) and why behaviour is unchanged or intentionally
   changed.
 - Do not mix generated artifacts (qualification plots/csv, databases, tarballs) into logic PRs.
-- Run the validation scripts of `Code/05-utilities/` for mapping-critical changes and prefer scripted,
-  deterministic checks over ad hoc ones.
+- Apply mapping changes with `Code/05-utilities/helper_update_container_mapping.R` and cover each mapping
+  change with a scripted, deterministic check or test (the DB checks arrive with the data-quality PR) instead
+  of ad hoc inspection.
 
 ## Automation
 

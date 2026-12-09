@@ -15,5 +15,5 @@ existing code that are being removed step by step).
 - Pin R packages with `renv` (`renv.lock`); document the R / Bioconductor / BgeeDB versions in `ENVIRONMENT.md`.
 - Database access: parameterised `DBI` queries (`params = `), never string-interpolated values.
 - Release/version guards of external sources (Bgee release, Ensembl BioMart host and assembly) must not fall
-  back silently; the pins live in one place (`helper_BioMart_Pins.R`).
-- GitHub Actions use the shared ARC runner `runs-on: ['atmos-aws-arc-runner-set']` (issue #19).
+  back silently; the pins are kept in one place: `Code/01-biomart-prep/PrepareBioMarts.R` today, the shared pin helper once PR #16 is merged.
+- GitHub Actions use GitHub-hosted runners (`ubuntu-latest`).

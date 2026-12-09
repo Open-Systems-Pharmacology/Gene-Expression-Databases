@@ -11,7 +11,7 @@ Fixes #
 
 ## Checklist (OSP collaboration guide)
 - [ ] Linked issue, separate branch, scope limited to the change
-- [ ] Tests added or updated, `Rscript tests/testthat.R` passes
+- [ ] Tests added or updated; `Rscript tests/testthat.R` passes (once `tests/` exists)
 - [ ] `air format` applied, `lintr` clean for new/changed code
 - [ ] Documentation and `NEWS.md` updated if user experience or outputs change
 - [ ] No generated artifacts (qualification plots/csv, databases, tarballs) in the diff
