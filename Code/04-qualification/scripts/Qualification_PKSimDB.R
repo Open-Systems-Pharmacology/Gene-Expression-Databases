@@ -370,28 +370,28 @@ plot_family_violins <- function(old_data, new_data, family_name, output_path) {
 #' Calculate validation statistics
 compute_validation_stats <- function(old_data, new_data, gene_name) {
   old_filtered <- as.numeric(old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(Rel_Exp))
 
   new_filtered <- as.numeric(new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(Rel_Exp))
 
   n_tissues_old <- length(unique(old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(container)))
   n_tissues_new <- length(unique(new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(container)))
 
   # Correlation needs paired values; align by shared containers first
   old_by_container <- old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::group_by(container) |>
     dplyr::summarise(Rel_Exp_old = mean(Rel_Exp, na.rm = TRUE), .groups = "drop")
 
   new_by_container <- new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::group_by(container) |>
     dplyr::summarise(Rel_Exp_new = mean(Rel_Exp, na.rm = TRUE), .groups = "drop")
 
@@ -496,7 +496,7 @@ message("Exported validation summary: ", summary_file)
 tryCatch(
   {
     message("\n=== VALIDATION SUMMARY ===")
-    print(summary_stats |
+    print(summary_stats |>
       dplyr::select(gene_name, family, validation_status, correlation_old_new))
   },
   finally = {
