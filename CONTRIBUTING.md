@@ -29,9 +29,10 @@ Contributions follow the OSP R development resources:
 
 - Pin R packages with `renv` (`renv.lock`); document the R / Bioconductor / BgeeDB versions in `ENVIRONMENT.md`.
 - Database access: parameterised `DBI` queries (`params = `), never string-interpolated values.
-- Release/version guards of external sources (Bgee release, Ensembl BioMart host and assembly) must not fall
-  back silently; keep the pins in one place (`Code/01-biomart-prep/PrepareBioMarts.R` today, the shared pin
-  helper once PR #16 is merged).
+- Release/version guards of external sources must not fall back silently. The Bgee release is set by `RELEASE`
+  in `Code/00-pipeline/MakeAllDBs.R` (and as the default in `Code/02-db-generation/GeneratePKsimDB.R`); the
+  Ensembl BioMart hosts and assemblies are set in `Code/01-biomart-prep/PrepareBioMarts.R`. PR #16 moves the
+  BioMart pins into one shared helper; keep each pin in a single place.
 
 ## Known deviations of the existing code
 
