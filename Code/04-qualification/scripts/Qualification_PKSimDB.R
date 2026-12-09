@@ -33,14 +33,14 @@ suppressPackageStartupMessages({
 })
 
 PATH <- here::here()
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # Load helper functions
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Queries.R"))
 
 # Configuration paths
-config_dir <- paste0(PATH, "/Code/04-qualification/01_config")
-level_output_dir <- paste0(PATH, "/Code/04-qualification/level2")
+config_dir <- paste0(PATH, "/Code/04-qualification/config")
+level_output_dir <- paste0(PATH, "/Code/04-qualification/results/level2")
 data_dir <- file.path(level_output_dir, "02_data")
 plots_dir <- file.path(level_output_dir, "03_plots")
 
@@ -75,23 +75,20 @@ genedb_old <- NULL
 if (file.exists(genedb_old_path)) {
   message("  Found Old DB at: ", genedb_old_path)
   genedb_old <- RSQLite::dbConnect(RSQLite::SQLite(), genedb_old_path)
-  on.exit(RSQLite::dbDisconnect(genedb_old), add = TRUE)
 } else if (file.exists(genedb_old_path_network)) {
   message("  Found Old DB at network path: ", genedb_old_path_network)
   genedb_old <- RSQLite::dbConnect(RSQLite::SQLite(), genedb_old_path_network)
-  on.exit(RSQLite::dbDisconnect(genedb_old), add = TRUE)
 } else {
   message("  Old DB not found (checked: ", genedb_old_path, " and network path)")
 }
 
 # New DB connection
-genedb_new_path <- file.path(PATH, "PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_15_2.expressionDB")
+genedb_new_path <- file.path(PATH, "PK-Sim DBs", "Human", paste0("GENEDB_human_ADME_ONLY_BgeeRelease_", RELEASE, ".expressionDB"))
 if (!file.exists(genedb_new_path)) {
   warning("New DB not found at: ", genedb_new_path)
   genedb_new <- NULL
 } else {
   genedb_new <- RSQLite::dbConnect(RSQLite::SQLite(), genedb_new_path)
-  on.exit(RSQLite::dbDisconnect(genedb_new), add = TRUE)
 }
 
 if (is.null(genedb_new)) {
@@ -373,26 +370,48 @@ plot_family_violins <- function(old_data, new_data, family_name, output_path) {
 #' Calculate validation statistics
 compute_validation_stats <- function(old_data, new_data, gene_name) {
   old_filtered <- as.numeric(old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(Rel_Exp))
 
   new_filtered <- as.numeric(new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(Rel_Exp))
 
   n_tissues_old <- length(unique(old_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(container)))
   n_tissues_new <- length(unique(new_data |>
-    dplyr::filter(variant_name == gene_name) |>
+    dplyr::filter(variant_name == .env$gene_name) |>
     dplyr::pull(container)))
 
-  if (length(old_filtered) > 0 && length(new_filtered) > 0) {
-    cor_val <- cor(old_filtered, new_filtered, use = "pairwise.complete.obs")
+  # Correlation needs paired values; align by shared containers first
+  old_by_container <- old_data |>
+    dplyr::filter(variant_name == .env$gene_name) |>
+    dplyr::group_by(container) |>
+    dplyr::summarise(Rel_Exp_old = mean(Rel_Exp, na.rm = TRUE), .groups = "drop")
+
+  new_by_container <- new_data |>
+    dplyr::filter(variant_name == .env$gene_name) |>
+    dplyr::group_by(container) |>
+    dplyr::summarise(Rel_Exp_new = mean(Rel_Exp, na.rm = TRUE), .groups = "drop")
+
+  paired_values <- dplyr::inner_join(old_by_container, new_by_container, by = "container")
+
+  if (nrow(paired_values) >= 2) {
+    cor_val <- stats::cor(
+      paired_values$Rel_Exp_old,
+      paired_values$Rel_Exp_new,
+      use = "pairwise.complete.obs"
+    )
   } else {
     cor_val <- NA_real_
   }
 
+  # Threshold 0.7 for container-level paired means correlation:
+  # Container aggregation (via old_by_container/new_by_container) computes means per tissue.
+  # This container-level approach reduces noise from individual measurements and is more
+  # appropriate for gene family validation. The 0.7 threshold reflects high concordance
+  # between old and new databases at the container (tissue-level) granularity.
   status <- if (!is.na(cor_val) && cor_val > 0.7) "PASS" else if (is.na(cor_val)) "MISSING" else "WARN"
 
   tibble::tibble(
@@ -473,9 +492,21 @@ summary_file <- file.path(data_dir, "validation_summary.csv")
 readr::write_csv(summary_stats, summary_file)
 message("Exported validation summary: ", summary_file)
 
-# Print summary
-message("\n=== VALIDATION SUMMARY ===")
-print(summary_stats |>
-  dplyr::select(gene_name, family, validation_status, correlation_old_new))
-
-message("\nQualification complete!")
+# Print summary and ensure guaranteed cleanup via tryCatch/finally
+tryCatch(
+  {
+    message("\n=== VALIDATION SUMMARY ===")
+    print(summary_stats |>
+      dplyr::select(gene_name, family, validation_status, correlation_old_new))
+  },
+  finally = {
+    # Guaranteed cleanup: always runs regardless of errors
+    if (!is.null(genedb_old) && DBI::dbIsValid(genedb_old)) {
+      DBI::dbDisconnect(genedb_old)
+    }
+    if (!is.null(genedb_new) && DBI::dbIsValid(genedb_new)) {
+      DBI::dbDisconnect(genedb_new)
+    }
+    message("\nQualification complete!")
+  }
+)
