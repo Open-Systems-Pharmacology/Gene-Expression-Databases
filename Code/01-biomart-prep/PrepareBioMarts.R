@@ -478,7 +478,9 @@ PrepareBioMarts <- function(SPECIE) {
         ),
         mart = ensembl
       ),
-      by = c("VARIANT_NAME" = "ensembl_gene_id")
+      by = c("VARIANT_NAME" = "ensembl_gene_id"),
+      # the annotation has several rows per gene and a gene can have several human orthologs
+      relationship = "many-to-many"
     ) # "hsapiens_homolog_orthology_type"
 
     SPECIE_ANNOTATION <- dplyr::rename(
