@@ -62,6 +62,8 @@ renv::snapshot(lockfile = "renv.lock", packages = c(
 
 ## Bgee release 16.0 (default since this change)
 
+Background and per-species assembly issues: see [BGEE_16_MIGRATION.md](BGEE_16_MIGRATION.md).
+
 Bgee 16.0 (2026-11-25) re-annotated several species. The BioMart pin of a species is only valid if the gene IDs of
 the pinned Ensembl assembly match the Bgee gene IDs. Measured on 2026-12-08 by comparing the gene IDs of
 `download/calls/expr_calls/<Species>_expr_simple.tsv.gz` with the BioMart datasets:

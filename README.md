@@ -3,6 +3,8 @@
 Repository hosting the latest Gene Expression Databases to be used with PK-Sim.
 Databases are built from bulk RNA-Seq data provided by [Bgee](https://www.bgee.org/) (release 16.0) and cover 18 species including humans, preclinical pharmacological species, and animal health species.
 
+Why release 16.0 is used, and the genome-assembly issues of individual species, are described in [BGEE_16_MIGRATION.md](BGEE_16_MIGRATION.md).
+
 Find the latest pre-built databases in the [releases section](https://github.com/Open-Systems-Pharmacology/Gene-Expression-Databases/releases).
 
 ## Supported Species
