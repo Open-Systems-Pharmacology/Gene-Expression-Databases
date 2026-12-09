@@ -40,5 +40,5 @@ These rules apply to changes in `Code/01-biomart-prep/`, `Code/02-db-generation/
 
 ## Automation
 
-All new or modified GitHub Actions workflows use the shared ARC runner:
-`runs-on: ['atmos-aws-arc-runner-set']`.
+All new or modified GitHub Actions workflows use GitHub-hosted runners
+(`runs-on: ubuntu-latest`).
