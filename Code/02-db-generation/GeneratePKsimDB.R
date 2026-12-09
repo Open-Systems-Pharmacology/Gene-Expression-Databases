@@ -28,15 +28,17 @@ GeneratePKsimDB <- function(
     ADME_ONLY = TRUE,
     RELEASE = "16_0",
     COMPUTE_IN_RAM = TRUE,
-    MIN_TPM = 1) {
+    MIN_TPM = 5) {
   # MIN_TPM: minimum TPM for an expression value to be stored (Bgee release >= 14).
   # Expression is called "detected" only if BOTH criteria hold:
   #   1. Bgee call: Detection.flag == "present" (per-library statistical call, p < 0.05
   #      against reference intergenic regions in Bgee >= 15), and
-  #   2. TPM > MIN_TPM (strictly greater). The default of 1 follows the detection limit used by the Human
-  #      Protein Atlas (1 nTPM; https://www.proteinatlas.org/humanproteome/tissue/method/transcriptomics).
-  #      Note: HPA uses normalised TPM (nTPM, scaled across samples); Bgee reports plain
-  #      per-library TPM, so the cutoff is an approximation of the HPA rule.
+  #   2. TPM >= MIN_TPM. The default of 5 is a moderate cutoff that balances noise reduction against
+  #      loss of tissue-specific, low-abundance expression. For comparison, the Human Protein Atlas
+  #      detection limit is 1 nTPM (https://www.proteinatlas.org/humanproteome/tissue/method/transcriptomics;
+  #      HPA uses normalised TPM, Bgee reports plain per-library TPM). The effect of 1/2/5/10 on the ADME
+  #      genes of every species is documented in TPM_THRESHOLD_IMPACT.md; the scientific validation of the
+  #      cutoff is planned in TPM_THRESHOLD_VALIDATION_PLAN.md.
   # Set MIN_TPM = 0 to keep every "present" value (previous behaviour).
   # total_count (sum of TPM per library) is computed over the retained values.
   ### Dependencies ####
@@ -252,9 +254,9 @@ GeneratePKsimDB <- function(
 
   # Second detection criterion: TPM cutoff (needs TPM, i.e. Bgee >= 14)
   if (MIN_TPM > 0 && readr::parse_number(BegeeRelease) >= 14) {
-    print(paste0("Apply TPM cutoff: keep values with TPM > ", MIN_TPM))
+    print(paste0("Apply TPM cutoff: keep values with TPM >= ", MIN_TPM))
     rna_seq_selected <- rna_seq_selected |>
-      dplyr::filter(TPM > MIN_TPM)
+      dplyr::filter(TPM >= MIN_TPM)
   }
 
   if (readr::parse_number(BegeeRelease) < 14) {
