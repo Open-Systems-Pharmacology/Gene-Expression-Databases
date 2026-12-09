@@ -1,24 +1,38 @@
-PR scope category: biomart-mapping, core-sql-memory
+PR scope category: biomart-mapping, docs
 
 Pinned inputs:
-- Bgee release: 15_2
-- BioMart pins: centralized in Code/03-helpers/helper_BioMart_Pins.R (see get_biomart_entries())
-- Ensembl/BioMart hosts and expected version/assembly: explicit in pin helper
+- Bgee release: 16_0 (BgeeDB >= 2.40.0; see ENVIRONMENT.md and BGEE_16_MIGRATION.md)
+- BioMart pins: single source of truth in Code/03-helpers/helper_BioMart_Pins.R (get_biomart_entries())
+- Hosts and expected assembly per species are explicit in the pin helper; Bgee 16.0 gene-ID match per
+  species is documented in BGEE_16_MIGRATION.md (Cattle 80 %, all others 99.9-100 %)
+
+Scope of this PR (relative to the Issue 10 PR #16 it builds on):
+- Runtime: PrepareBioMarts() reads its pins from helper_BioMart_Pins.R instead of a per-species switch;
+  compute_biomart_cache_key() hashes the structured pin entries; validate_biomart_version_guards.R uses the
+  same pin table (previously a stale copy).
+- Docs: PR/automation guardrails in README.md and .github/copilot-instructions.md.
 
 Validation run summary:
-- Species coverage checked (ALL_SPECIE vs. pin helper)
-- Version-guard/fallback checks validated (see validate_biomart_version_guards.R)
-- Functional checks: MakeAllDBs.R parse/run, PrepareBioMarts.R parse/run, integration/benchmark scripts
+- Unit tests (tests/testthat): pin table complete for all 18 species, datasets agree with
+  helper_Species.R, cache key reacts to any host/dataset/assembly change (incl. hosts in the middle of a list
+  and the NA default host), ignores entry order and comments.
+- PrepareBioMarts() run against live Ensembl BioMart for Human and Cat through the helper.
+- Not run here: validate_biomart_version_guards.R against every archive host (hosts are intermittently
+  unreachable); full database rebuild and qualification.
 
 Behavior statement:
-- Behavior is unchanged for valid pins; cache skip logic is now robust to config drift. Only skips if both tables and config hash match. No breaking changes to downstream DBs or interfaces.
-- Downstream qualification: No impact except improved reproducibility and safety for BioMart mapping.
+- Annotation content is unchanged for a given pin. The cache key is computed differently, so the first run
+  after this change refreshes the BioMart cache once for all species (a refresh is also required by the
+  Bgee 16.0 re-pinning).
+- Intentional behavior change in this series (introduced in #16, not in this PR): get_proteins_by_name()
+  matches names exactly instead of by substring.
+- Downstream qualification: no change from this PR itself.
 
 Checklist:
 - [x] PR scope category is provided
 - [x] Bgee release assumptions are explicit
 - [x] BioMart host/version pinning is explicit
 - [x] Fallback logic has assembly/version guards
-- [x] All affected species dataset mappings verified
-- [x] Qualification impact assessed
+- [x] All affected species dataset mappings verified (pin table vs. species table, unit test)
+- [ ] Qualification impact assessed on rebuilt 16.0 databases (pending full rebuild)
 - [x] Documentation updated
