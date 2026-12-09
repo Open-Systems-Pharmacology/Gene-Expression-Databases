@@ -1,48 +1,57 @@
 source(file.path(repo_root(), "Code", "03-helpers", "helper_BioMart_Cache.R"))
+source(file.path(repo_root(), "Code", "03-helpers", "helper_Species.R"))
 
-make_pin_tree <- function(lines) {
-  root <- tempfile("pins-")
-  dir.create(file.path(root, "Code", "01-biomart-prep"), recursive = TRUE)
-  writeLines(lines, file.path(root, "Code", "01-biomart-prep", "PrepareBioMarts.R"))
-  root
-}
-pins <- c(
-  "# pinned BioMart configuration",
-  "Dog = {",
-  "  ensembl <- connect_ensembl_mart(",
-  "    dataset = \"clfamiliaris_gene_ensembl\",",
-  "    hosts = c(",
-  "      \"https://may2021.archive.ensembl.org\",",
-  "      \"https://www.ensembl.org\"",
-  "    ),",
-  "    expected_version_pattern = \"^CanFam3\\\\.1$\"",
-  "  )",
-  "}"
-)
+source(file.path(repo_root(), "Code", "03-helpers", "helper_BioMart_Pins.R"))
 
-test_that("cache key changes when a host on a continuation line changes", {
-  k1 <- compute_biomart_cache_key(make_pin_tree(pins))
-  changed <- sub("may2021", "may2022", pins, fixed = TRUE)
-  expect_false(identical(k1, compute_biomart_cache_key(make_pin_tree(changed))))
+test_that("cache key changes when any host, dataset or expected assembly of a pin changes", {
+  entries <- get_biomart_entries()
+  k1 <- compute_biomart_cache_key(entries)
+
+  # a host in the middle of the list (not just the first one)
+  changed <- entries
+  changed$Rat$hosts[3] <- "https://example.archive.ensembl.org"
+  expect_false(identical(k1, compute_biomart_cache_key(changed)))
+
+  changed <- entries
+  changed$Dog$dataset <- "cfamiliaris_gene_ensembl"
+  expect_false(identical(k1, compute_biomart_cache_key(changed)))
+
+  changed <- entries
+  changed$Dog$expected <- sub("ROS_Cfam_1", "CanFam3", changed$Dog$expected, fixed = TRUE)
+  expect_false(identical(k1, compute_biomart_cache_key(changed)))
+
+  # the NA default host is part of the key
+  changed <- entries
+  changed$Human$hosts[1] <- "https://www.ensembl.org"
+  expect_false(identical(k1, compute_biomart_cache_key(changed)))
 })
 
-test_that("cache key reacts to dataset and version pattern, ignores comments", {
-  k1 <- compute_biomart_cache_key(make_pin_tree(pins))
-  expect_false(identical(k1, compute_biomart_cache_key(make_pin_tree(sub("CanFam3", "CanFam4", pins, fixed = TRUE)))))
-  expect_false(identical(k1, compute_biomart_cache_key(make_pin_tree(sub("clfamiliaris", "cfamiliaris", pins, fixed = TRUE)))))
-  edited_comment <- c(pins, "# see https://www.ensembl.org for details")
-  edited_comment[1] <- "# another comment"
-  expect_identical(k1, compute_biomart_cache_key(make_pin_tree(edited_comment)))
-})
-
-test_that("real PrepareBioMarts.R produces a stable non-empty key including all hosts", {
-  k <- compute_biomart_cache_key(repo_root())
+test_that("cache key is stable and independent of entry order", {
+  entries <- get_biomart_entries()
+  k <- compute_biomart_cache_key(entries)
   expect_true(nzchar(k))
-  expect_identical(k, compute_biomart_cache_key(repo_root()))
+  expect_identical(k, compute_biomart_cache_key(get_biomart_entries()))
+  expect_identical(k, compute_biomart_cache_key(rev(entries)))
 })
 
-test_that("missing config yields empty key", {
-  expect_identical(compute_biomart_cache_key(tempfile()), "")
+test_that("empty pin list yields empty key", {
+  expect_identical(compute_biomart_cache_key(list()), "")
+})
+
+test_that("pin table is complete and consistent with the species table", {
+  entries <- get_biomart_entries()
+  expect_setequal(names(entries), ALL_SPECIE)
+  for (e in entries) {
+    expect_identical(e$dataset, get_species_dataset(e$species))
+    expect_type(e$hosts, "character")
+    expect_gt(length(e$hosts), 0)
+    expect_no_error(grepl(e$expected, "x"))
+  }
+  # Bgee 16.0 assemblies that motivated the re-pinning (BGEE_16_MIGRATION.md)
+  expect_match("ROS_Cfam_1.0", entries$Dog$expected)
+  expect_match("mRatBN7.2", entries$Rat$expected)
+  expect_match("Oar_v3.1", entries$Sheep$expected)
+  expect_false(any(grepl("may2021", unlist(lapply(entries, function(e) e$hosts)))))
 })
 
 test_that("species refresh decision: resume only with a verified key", {

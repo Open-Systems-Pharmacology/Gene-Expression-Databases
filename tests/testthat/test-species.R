@@ -13,15 +13,11 @@ test_that("lookup works and rejects unknown species", {
   expect_error(get_species_latin(c("Dog", "Rat")), "Unsupported SPECIE")
 })
 
-test_that("datasets agree with the BioMart pins in PrepareBioMarts.R (no drift)", {
-  src <- paste(readLines(file.path(repo_root(), "Code", "01-biomart-prep", "PrepareBioMarts.R"),
-                         warn = FALSE), collapse = "\n")
-  hits <- regmatches(src, gregexpr(
-    "[A-Za-z_]+ = \\{\\s*ensembl <- connect_ensembl_mart\\(\\s*dataset = \"[^\"]+\"", src))[[1]]
-  expect_gt(length(hits), 0)
-  for (h in hits) {
-    specie <- sub(" = .*", "", h)
-    dataset <- sub(".*dataset = \"([^\"]+)\"", "\\1", h)
-    expect_equal(get_species_dataset(specie), dataset, info = specie)
+test_that("datasets agree with the BioMart pins in helper_BioMart_Pins.R (no drift)", {
+  source(file.path(repo_root(), "Code", "03-helpers", "helper_BioMart_Pins.R"))
+  entries <- get_biomart_entries()
+  expect_gt(length(entries), 0)
+  for (e in entries) {
+    expect_equal(get_species_dataset(e$species), e$dataset, info = e$species)
   }
 })

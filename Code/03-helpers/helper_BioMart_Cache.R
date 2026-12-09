@@ -1,31 +1,26 @@
 # Helpers for the BioMart annotation cache (All_Species_BioMarts.DB).
 # The cache is only trusted if it was built with the same pinned configuration
-# (datasets, hosts, expected assembly versions) as the current PrepareBioMarts.R.
+# (datasets, hosts, expected assembly versions) as the current helper_BioMart_Pins.R.
 
-compute_biomart_cache_key <- function(path) {
-  config_file <- file.path(path, "Code", "01-biomart-prep", "PrepareBioMarts.R")
-  if (!file.exists(config_file)) {
+# Fingerprint of the complete pin configuration (species, dataset, EVERY host in order, expected
+# assembly) from helper_BioMart_Pins.R. Hashing the structured entries instead of the source text means
+# host strings, NA default hosts and version patterns can not be missed, and comment edits do not matter.
+compute_biomart_cache_key <- function(entries = get_biomart_entries()) {
+  if (length(entries) == 0) {
     return("")
   }
-
-  # Hash the full pin configuration: dataset names, EVERY host entry (hosts are listed on
-  # lines after `hosts = c(`), the NA default-host entries and the expected version
-  # patterns. Comment lines are dropped so documentation edits do not invalidate the cache.
-  source_lines <- readLines(config_file, warn = FALSE)
-  source_lines <- source_lines[!grepl("^\\s*#", source_lines)]
-  config_lines <- grep(
-    "dataset\\s*=|hosts\\s*=|https?://|NA_character_|expected_version_pattern\\s*=",
-    source_lines,
-    value = TRUE
-  )
-  config_lines <- trimws(config_lines)
-  if (length(config_lines) == 0) {
-    return("")
-  }
+  config_lines <- vapply(entries, function(e) {
+    paste(
+      e$species, e$dataset,
+      paste(ifelse(is.na(e$hosts), "<default>", e$hosts), collapse = ","),
+      e$expected,
+      sep = "|"
+    )
+  }, character(1))
 
   tmp <- tempfile("biomart-cache-key-")
   on.exit(unlink(tmp), add = TRUE)
-  writeLines(config_lines, tmp, useBytes = TRUE)
+  writeLines(sort(config_lines), tmp, useBytes = TRUE)
   as.character(unname(tools::md5sum(tmp)))
 }
 

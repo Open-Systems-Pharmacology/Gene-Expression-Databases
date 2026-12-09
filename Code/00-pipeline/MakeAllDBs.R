@@ -14,6 +14,7 @@ source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_DB_Checks.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Pins.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Cache.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Transport.R"))
 source(paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R"))
@@ -59,7 +60,7 @@ expected_tables <- c(
 )
 biomart_cache_complete <- FALSE
 existing_tables <- character(0)
-current_biomart_cache_key <- compute_biomart_cache_key(PATH)
+current_biomart_cache_key <- compute_biomart_cache_key()
 stored_biomart_cache_key <- ""
 has_expected_tables <- FALSE
 

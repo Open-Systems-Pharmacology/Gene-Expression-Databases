@@ -58,6 +58,7 @@ PrepareBioMarts <- function(SPECIE) {
   # adding the various identifier and information is extremely memory
   # intensive and might only work with a 64-bit R version!
   source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
+  source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Pins.R"))
   # ALL_SPECIE <- c(
   #    "Mouse", "Rat", "Rabbit", "Guineapig", "Dog", "Minipig",
   #    "Monkey_mulatta", "Monkey_fascicularis", "Monkey_PigTailed",
@@ -210,231 +211,16 @@ PrepareBioMarts <- function(SPECIE) {
   # ListOfEnsemblSpecies <- biomaRt::listDatasets(ensembl)
   # ListOfEnsemblArchives <- biomaRt::listEnsemblArchives()
   #
-  # BioMart pins follow Bgee release 16.0: a pin is only valid if the dataset's gene IDs match the IDs
-  # in the Bgee release (measured 2026-12-08, see ENVIRONMENT.md):
-  #   Dog ROS_Cfam_1.0 100 %, Chicken GRCg7b 100 %, Rat mRatBN7.2 (Ensembl 105-112 archives) 100 %,
-  #   Sheep Oar_v3.1 (archives apr2022/oct2022/may2024) 100 %, Cat Felis_catus_9.0 (apr2022) 100 %,
-  #   Cattle: Bgee 16.0 uses a newer annotation than any reachable BioMart; ARS-UCD2.0 matches 80 %.
-  switch(SPECIE,
-    Cat = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "fcatus_gene_ensembl",
-        hosts = c(
-          "https://apr2022.archive.ensembl.org",
-          "https://www.ensembl.org"
-        ),
-        expected_version_pattern = "^Felis_catus_9\\.0$"
-      )
-    },
-    Cattle = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "btaurus_gene_ensembl",
-        hosts = c(
-          "https://www.ensembl.org",
-          "https://sep2025.archive.ensembl.org"
-        ),
-        expected_version_pattern = "^ARS-UCD2\\.0$"
-      )
-    },
-    Chicken = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "ggallus_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://oct2022.archive.ensembl.org"
-        ),
-        expected_version_pattern = "^bGalGal1\\.mat\\.broiler\\.GRCg7b$"
-      )
-    },
-    Dog = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "clfamiliaris_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://sep2025.archive.ensembl.org"
-        ),
-        expected_version_pattern = "^ROS_Cfam_1\\.0$"
-      )
-    },
-    Goat = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "chircus_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^ARS1$"
-      )
-    },
-    Guineapig = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "cporcellus_gene_ensembl",
-        hosts = c(
-          "https://may2025.archive.ensembl.org",
-          "https://www.ensembl.org"
-        ),
-        expected_version_pattern = "^Cavpor3\\.0$"
-      )
-    },
-    Horse = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "ecaballus_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^EquCab3\\.0$"
-      )
-    },
-    Human = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "hsapiens_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^GRCh38\\.p14$"
-      )
-    },
-    Minipig = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "sscrofa_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^Sscrofa11\\.1$"
-      )
-    },
-    Monkey_fascicularis = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "mfascicularis_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^Macaca_fascicularis_6\\.0$"
-      )
-    },
-    Monkey_mulatta = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "mmulatta_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^Mmul_10$"
-      )
-    },
-    Monkey_PigTailed = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "mnemestrina_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^Mnem_1\\.0$"
-      )
-    },
-    Mouse = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "mmusculus_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^GRCm39$"
-      )
-    },
-    Rabbit = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "ocuniculus_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^OryCun2\\.0$"
-      )
-    },
-    Rat = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "rnorvegicus_gene_ensembl",
-        hosts = c(
-          "https://jul2023.archive.ensembl.org",
-          "https://oct2022.archive.ensembl.org",
-          "https://feb2023.archive.ensembl.org",
-          "https://apr2022.archive.ensembl.org",
-          "https://jul2022.archive.ensembl.org",
-          "https://jan2024.archive.ensembl.org",
-          "https://may2024.archive.ensembl.org"
-        ),
-        expected_version_pattern = "^mRatBN7\\.2$"
-      )
-    },
-    Sheep = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "oaries_gene_ensembl",
-        hosts = c(
-          "https://oct2022.archive.ensembl.org",
-          "https://apr2022.archive.ensembl.org",
-          "https://may2024.archive.ensembl.org"
-        ),
-        expected_version_pattern = "^Oar_v3\\.1$"
-      )
-    },
-    Turkey = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "mgallopavo_gene_ensembl",
-        hosts = c(
-          NA_character_,
-          "https://www.ensembl.org",
-          "https://useast.ensembl.org",
-          "https://uswest.ensembl.org",
-          "https://asia.ensembl.org"
-        ),
-        expected_version_pattern = "^Turkey_5\\.1$"
-      )
-    },
-    Zebrafish = {
-      ensembl <- connect_ensembl_mart(
-        dataset = "drerio_gene_ensembl",
-        hosts = c(
-          "https://oct2024.archive.ensembl.org",
-          "https://www.ensembl.org"
-        ),
-        expected_version_pattern = "^GRCz11$"
-      )
-    },  
-    stop(paste0("No biomaRt dataset configured for SPECIE='", SPECIE, "'"))
+  # Pinned dataset, hosts and expected assembly of the species: see helper_BioMart_Pins.R
+  biomart_pins <- get_biomart_entries()
+  if (!identical(sort(names(biomart_pins)), sort(ALL_SPECIE))) {
+    stop("BioMart pin definitions (helper_BioMart_Pins.R) and ALL_SPECIE are out of sync.")
+  }
+  species_pin <- biomart_pins[[SPECIE]]
+  ensembl <- connect_ensembl_mart(
+    dataset = species_pin$dataset,
+    hosts = species_pin$hosts,
+    expected_version_pattern = species_pin$expected
   )
 
   #### Select annotation information and identifiers; mapping ortholog genes  ####
