@@ -1,0 +1,31 @@
+# Normalize line endings: text files are stored with LF in the repository.
+* text=auto
+
+# Source / documentation: always LF in the working tree (also on Windows)
+*.R     text eol=lf
+*.Rmd   text eol=lf
+*.md    text eol=lf
+*.yml   text eol=lf
+*.yaml  text eol=lf
+*.json  text eol=lf
+*.lock  text eol=lf
+*.sh    text eol=lf
+
+# Data tables
+*.tsv   text eol=lf
+*.csv   text eol=lf
+*.txt   text eol=lf
+
+# Binary artifacts: never touch
+*.DB             binary
+*.db             binary
+*.sqlite         binary
+*.expressionDB   binary
+*.expressionDb   binary
+*.png            binary
+*.pdf            binary
+*.gz             binary
+*.tar            binary
+*.zip            binary
+*.rds            binary
+*.RData          binary
