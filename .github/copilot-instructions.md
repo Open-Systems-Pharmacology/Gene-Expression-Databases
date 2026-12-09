@@ -134,9 +134,7 @@ User Instructions:
 
 # Universal Standards Projects
 As defined in the general project documentation `GPD.md` file use the standards for 
-Terraform in `terraform.md`
-Python in `python.md`
-Cran R in `R.md`
+R in `R.md` (points to the OSP R standards, see also `CONTRIBUTING.md`)
 
 
 ## General/Company Standards
