@@ -67,7 +67,7 @@ All objects lazy: ✅ YES
 - **Scaling**: ✅ LINEAR — memory scales with data returned, not with table size
 
 **Key Findings**:
-1. **Linear scaling**: Memory grows proportionally to genes requested (183.5 MB per 10 genes)
+1. **Memory follows the returned data**: about 9-10 MB per 1,000 returned rows for the 10- and 30-gene queries (16 MB per 1,000 rows for the 3-gene query, which carries fixed overhead)
 2. **No full-table loads**: Without lazy evaluation, loading all variants + expression records would be ~500 GB+
 3. **Efficiency gain**: Lazy joins push filtering to SQL layer, avoiding massive R-side data transfer
 4. **Proportional overhead**: 881.9 MB average with ~18 MB max data suggests 2-3× overhead for R object structures (normal for dplyr operations)
@@ -136,7 +136,7 @@ Query times (946-1531 ms) are consistent for `get_proteins_by_name()` regardless
 - `get_proteins_by_name()`: 27.7 MB average → **Excellent** for 5-50 gene lookups
 - `get_expression_data_by_gene_id()`: 881.9 MB average → **Acceptable** given data volume
   - The 21,668-183,972 rows returned justify the memory allocation
-  - Proportionally: ~29 MB per requested gene (881.9 MB over an average of ~14.3 genes requested; row counts drive memory)
+  - Per requested gene: 115.8 / 56.3 / 57.8 MB for the 3 / 10 / 30-gene queries (881.9 MB average over an average of ~14.3 genes = 61.5 MB per gene); per 1,000 returned rows: 16.0 / 9.2 / 9.4 MB
   - **No full-table load overhead detected**
 
 ### Criterion 4: Scales Appropriately
