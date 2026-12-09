@@ -13,6 +13,7 @@ source(paste0(PATH, "/Code/03-helpers/helper_All_Bgee_organs.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_DB_Checks.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Cache.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Transport.R"))
 source(paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R"))
@@ -130,7 +131,7 @@ foreach::foreach(
               "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
               "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
               ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
-              "age_start_in_years"),
+              "age_start_in_years", "age_span_years", "check_pksim_db"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
@@ -167,7 +168,7 @@ foreach::foreach(
               "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
               "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
               ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
-              "age_start_in_years"),
+              "age_start_in_years", "age_span_years", "check_pksim_db"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",

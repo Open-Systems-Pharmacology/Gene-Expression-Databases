@@ -33,7 +33,7 @@ GeneratePKsimDB <- function(
   # Expression is called "detected" only if BOTH criteria hold:
   #   1. Bgee call: Detection.flag == "present" (per-library statistical call, p < 0.05
   #      against reference intergenic regions in Bgee >= 15), and
-  #   2. TPM >= MIN_TPM. The default of 1 follows the detection limit used by the Human
+  #   2. TPM > MIN_TPM (strictly greater). The default of 1 follows the detection limit used by the Human
   #      Protein Atlas (1 nTPM; https://www.proteinatlas.org/humanproteome/tissue/method/transcriptomics).
   #      Note: HPA uses normalised TPM (nTPM, scaled across samples); Bgee reports plain
   #      per-library TPM, so the cutoff is an approximation of the HPA rule.
@@ -82,8 +82,12 @@ GeneratePKsimDB <- function(
   # Test if input species is valid
   source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
   # age helpers are also needed when GeneratePKsimDB() is called directly (not via MakeAllDBs.R)
-  if (!exists("age_decade_max", mode = "function") || !exists("age_start_in_years", mode = "function")) {
+  if (!exists("age_decade_max", mode = "function") || !exists("age_start_in_years", mode = "function") ||
+    !exists("age_span_years", mode = "function")) {
     source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
+  }
+  if (!exists("check_pksim_db", mode = "function")) {
+    source(paste0(PATH, "/Code/03-helpers/helper_DB_Checks.R"))
   }
 
   if (!SPECIE %in% ALL_SPECIE) {
@@ -248,9 +252,9 @@ GeneratePKsimDB <- function(
 
   # Second detection criterion: TPM cutoff (needs TPM, i.e. Bgee >= 14)
   if (MIN_TPM > 0 && readr::parse_number(BegeeRelease) >= 14) {
-    print(paste0("Apply TPM cutoff: keep values with TPM >= ", MIN_TPM))
+    print(paste0("Apply TPM cutoff: keep values with TPM > ", MIN_TPM))
     rna_seq_selected <- rna_seq_selected |>
-      dplyr::filter(TPM >= MIN_TPM)
+      dplyr::filter(TPM > MIN_TPM)
   }
 
   if (readr::parse_number(BegeeRelease) < 14) {
@@ -519,13 +523,16 @@ GeneratePKsimDB <- function(
     dplyr::mutate(age_min = 0) |>
     dplyr::mutate(age_max = 0) |>
     dplyr::mutate(age_max = age_decade_max(age)) |>
-    dplyr::mutate(age = normalize_age_text(age))
+    # numeric values are parsed from a normalized copy, the stage name itself stays as published by Bgee
+    dplyr::mutate(age_key = normalize_age_text(age))
 
   tab_expression_data_ages <- tab_expression_data_ages |>
-    dplyr::mutate(age_min = age_start_in_years(age)) |>
+    dplyr::mutate(age_min = age_start_in_years(age_key)) |>
     dplyr::mutate(age_median = 0) |>
     dplyr::mutate(age_mean = 0) |>
-    dplyr::mutate(age_max = dplyr::if_else(!(stringr::str_detect(string = age, pattern = "DECADE")), age_min, age_max))
+    dplyr::mutate(age_max = dplyr::if_else(!(stringr::str_detect(string = age, pattern = "DECADE")),
+      age_min + age_span_years(age_key), age_max
+    ))
   # prenatal stages are counted back from birth (9 months of gestation)
   for (prenatal in c("FERTILIZATION", "GESTATION", "EMBRYO")) {
     is_prenatal <- stringr::str_detect(string = tab_expression_data_ages$age, pattern = prenatal)
@@ -535,7 +542,8 @@ GeneratePKsimDB <- function(
   }
   tab_expression_data_ages <- tab_expression_data_ages |>
     dplyr::mutate(age_min = dplyr::if_else(stringr::str_detect(string = age, pattern = "DECADE"), age_max - 10, age_min)) |>
-    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = "DECADE"), age_max - 1, age_max))
+    dplyr::mutate(age_max = dplyr::if_else(stringr::str_detect(string = age, pattern = "DECADE"), age_max - 1, age_max)) |>
+    dplyr::select(!age_key)
 
   write_tab(db_bgee_conn, "tab_expression_data_ages", tab_expression_data_ages)
 
@@ -866,6 +874,9 @@ GeneratePKsimDB <- function(
   for (i in seq_along(INDIZES)) { # if error occurs generate DB and show warning
     DBI::dbExecute(db_PKsim_conn, INDIZES[i])
   }
+
+  print(paste0("Check '", SPECIE, "' PK-Sim expression database"))
+  check_pksim_db(db_PKsim_conn, species = SPECIE)
 
   print(paste0("Compress '", SPECIE, "' PK-Sim expression database"))
   DBI::dbExecute(conn = db_PKsim_conn, statement = "VACUUM") # clears pre-allocated disc space for db
