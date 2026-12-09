@@ -2,7 +2,7 @@
 # Relates to: https://github.com/Open-Systems-Pharmacology/Gene-Expression-Databases/issues/6
 #
 # Usage (source this file after opening a DB connection):
-#   conn <- DBI::dbConnect(RSQLite::SQLite(), "PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_15_2.expressionDB")
+#   conn <- DBI::dbConnect(RSQLite::SQLite(), "PK-Sim DBs/Human/GENEDB_human_ADME_ONLY_BgeeRelease_16_0.expressionDB")
 #   result <- get_expression_by_ensembl_id("ENSG00000139618", conn)
 #   DBI::dbDisconnect(conn)
 

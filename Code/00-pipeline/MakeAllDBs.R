@@ -14,6 +14,9 @@ RELEASE <- "15_2"
 source(paste0(PATH, "/Code/03-helpers/helper_All_Bgee_organs.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Pins.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Cache.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Transport.R"))
 source(paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R"))
 source(paste0(PATH, "/Code/02-db-generation/GeneratePKsimDB.R")) # Main code
 
@@ -32,12 +35,73 @@ build_bgee_lookup_tables(PATH)
 # Get gene annotation information ####
 # Human information needs to be added first,
 # is the basis for gene homology of other species
-PrepareBioMarts(SPECIE = "Human")
-for (Specie in PharmaSpecies) {
-  PrepareBioMarts(SPECIE = Specie)
+biomart_db <- file.path(PATH, "BioMarts", "All_Species_BioMarts.DB")
+biomart_cache_metadata_table <- "tab_biomart_cache_metadata"
+biomart_cache_key_name <- "pinned_config_md5"
+
+expected_tables <- c(
+  paste0(ALL_SPECIE, "_Annotations"),
+  paste0(ALL_SPECIE, "_ADME")
+)
+biomart_cache_complete <- FALSE
+existing_tables <- character(0)
+current_biomart_cache_key <- compute_biomart_cache_key(
+  processing_files = paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R")
+)
+stored_biomart_cache_key <- ""
+has_expected_tables <- FALSE
+
+if (file.exists(biomart_db)) {
+  biomart_conn <- DBI::dbConnect(RSQLite::SQLite(), biomart_db, synchronous = NULL)
+  tryCatch({
+    existing_tables <- DBI::dbListTables(biomart_conn)
+    has_expected_tables <- all(expected_tables %in% existing_tables)
+    # always read the stored key: a partial cache may only be resumed if its key is verified
+    stored_biomart_cache_key <- read_biomart_cache_key(
+      biomart_conn,
+      biomart_cache_metadata_table,
+      biomart_cache_key_name
+    )
+  }, finally = try(DBI::dbDisconnect(biomart_conn), silent = TRUE))
 }
-for (Specie in AnimalHealthSpecies) {
-  PrepareBioMarts(SPECIE = Specie)
+
+biomart_cache_complete <- has_expected_tables &&
+  nzchar(current_biomart_cache_key) &&
+  identical(stored_biomart_cache_key, current_biomart_cache_key)
+
+if (biomart_cache_complete) {
+  message("BioMart cache already complete for all species; skipping PrepareBioMarts().")
+} else {
+  target_species <- c("Human", PharmaSpecies, AnimalHealthSpecies)
+  species_to_refresh <- biomart_species_to_refresh(
+    target_species, existing_tables, stored_biomart_cache_key, current_biomart_cache_key
+  )
+  message("Refreshing BioMart annotations for: ", paste(species_to_refresh, collapse = ", "))
+
+  # Invalidate a stale key before any table is overwritten (see clear_biomart_cache_key())
+  if (nzchar(stored_biomart_cache_key) && !identical(stored_biomart_cache_key, current_biomart_cache_key)) {
+    biomart_conn <- DBI::dbConnect(RSQLite::SQLite(), biomart_db, synchronous = NULL)
+    tryCatch(
+      clear_biomart_cache_key(biomart_conn, biomart_cache_metadata_table, biomart_cache_key_name),
+      finally = try(DBI::dbDisconnect(biomart_conn), silent = TRUE)
+    )
+  }
+
+  for (Specie in species_to_refresh) {
+    PrepareBioMarts(SPECIE = Specie)
+  }
+
+  if (nzchar(current_biomart_cache_key) && file.exists(biomart_db)) {
+    biomart_conn <- DBI::dbConnect(RSQLite::SQLite(), biomart_db, synchronous = NULL)
+    tryCatch({
+      write_biomart_cache_key(
+        biomart_conn,
+        biomart_cache_metadata_table,
+        biomart_cache_key_name,
+        current_biomart_cache_key
+      )
+    }, finally = try(DBI::dbDisconnect(biomart_conn), silent = TRUE))
+  }
 }
 
 # make PKsimDB for pharmacological species and their ADME genes ####
