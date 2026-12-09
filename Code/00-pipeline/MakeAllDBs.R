@@ -89,6 +89,15 @@ if (biomart_cache_complete) {
   )
   message("Refreshing BioMart annotations for: ", paste(species_to_refresh, collapse = ", "))
 
+  # Invalidate a stale key before any table is overwritten (see clear_biomart_cache_key())
+  if (nzchar(stored_biomart_cache_key) && !identical(stored_biomart_cache_key, current_biomart_cache_key)) {
+    biomart_conn <- DBI::dbConnect(RSQLite::SQLite(), biomart_db, synchronous = NULL)
+    tryCatch(
+      clear_biomart_cache_key(biomart_conn, biomart_cache_metadata_table, biomart_cache_key_name),
+      finally = try(DBI::dbDisconnect(biomart_conn), silent = TRUE)
+    )
+  }
+
   for (Specie in species_to_refresh) {
     PrepareBioMarts(SPECIE = Specie)
   }

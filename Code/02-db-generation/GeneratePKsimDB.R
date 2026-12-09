@@ -81,6 +81,10 @@ GeneratePKsimDB <- function(
 
   # Test if input species is valid
   source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
+  # age helpers are also needed when GeneratePKsimDB() is called directly (not via MakeAllDBs.R)
+  if (!exists("age_decade_max", mode = "function") || !exists("age_start_in_years", mode = "function")) {
+    source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
+  }
 
   if (!SPECIE %in% ALL_SPECIE) {
     stop(paste0(

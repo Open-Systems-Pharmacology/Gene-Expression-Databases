@@ -68,6 +68,17 @@ write_biomart_cache_key <- function(conn, table_name, key_name, cache_key) {
   )
 }
 
+# Remove the stored key. Called before a full refresh with changed pins: while species tables are being
+# overwritten the old key must not stay valid, otherwise an interrupted refresh (A -> B) followed by a
+# run with the old pins (A) would accept mixed A/B annotations as complete.
+clear_biomart_cache_key <- function(conn, table_name, key_name) {
+  if (!DBI::dbExistsTable(conn, table_name)) {
+    return(invisible(FALSE))
+  }
+  DBI::dbExecute(conn, paste0("DELETE FROM ", table_name, " WHERE key_name = ?"), params = list(key_name))
+  invisible(TRUE)
+}
+
 # Which species must be (re-)downloaded?
 # - cache complete and key verified -> none
 # - key verified (cache built with the current pins) but some species missing -> only the

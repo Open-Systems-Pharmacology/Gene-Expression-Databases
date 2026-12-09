@@ -64,3 +64,20 @@ test_that("cache key round-trips through the metadata table", {
   write_biomart_cache_key(conn, "meta", "k", "v2")
   expect_identical(read_biomart_cache_key(conn, "meta", "k"), "v2")
 })
+
+test_that("clear_biomart_cache_key removes the stored key and tolerates a missing table", {
+  conn <- DBI::dbConnect(RSQLite::SQLite(), ":memory:")
+  on.exit(DBI::dbDisconnect(conn), add = TRUE)
+  expect_false(clear_biomart_cache_key(conn, "meta", "k"))
+
+  write_biomart_cache_key(conn, "meta", "k", "abc")
+  expect_identical(read_biomart_cache_key(conn, "meta", "k"), "abc")
+  clear_biomart_cache_key(conn, "meta", "k")
+  expect_identical(read_biomart_cache_key(conn, "meta", "k"), "")
+
+  # an interrupted refresh with changed pins leaves no valid key -> everything is refreshed
+  expect_identical(
+    biomart_species_to_refresh(c("Human", "Rat"), c("Human_Annotations", "Human_ADME"), "", "new"),
+    c("Human", "Rat")
+  )
+})
