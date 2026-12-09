@@ -76,11 +76,9 @@ genedb_old <- NULL
 if (file.exists(genedb_old_path)) {
   message("  Found Old DB at: ", genedb_old_path)
   genedb_old <- connect_existing_db(genedb_old_path)
-  on.exit(RSQLite::dbDisconnect(genedb_old), add = TRUE)
 } else if (file.exists(genedb_old_path_network)) {
   message("  Found Old DB at network path: ", genedb_old_path_network)
   genedb_old <- connect_existing_db(genedb_old_path_network)
-  on.exit(RSQLite::dbDisconnect(genedb_old), add = TRUE)
 } else {
   message("  Old DB not found (checked: ", genedb_old_path, " and network path)")
 }
@@ -92,7 +90,6 @@ if (!file.exists(genedb_new_path)) {
   genedb_new <- NULL
 } else {
   genedb_new <- connect_existing_db(genedb_new_path, required_tables = c("tab_genes", "tab_gene_names", "tab_expression_data_values"))
-  on.exit(RSQLite::dbDisconnect(genedb_new), add = TRUE)
 }
 
 if (is.null(genedb_new)) {
@@ -494,5 +491,11 @@ message("Exported validation summary: ", summary_file)
 message("\n=== VALIDATION SUMMARY ===")
 print(summary_stats |>
   dplyr::select(gene_name, family, validation_status, correlation_old_new))
+
+# Close the DB connections explicitly: on.exit() at the top level of a source()d script would
+# fire right after the expression it is written in and close the connections too early
+for (con in list(genedb_old, genedb_new)) {
+  if (inherits(con, "DBIConnection")) try(DBI::dbDisconnect(con), silent = TRUE)
+}
 
 message("\nQualification complete!")

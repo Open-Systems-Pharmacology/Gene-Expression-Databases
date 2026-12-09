@@ -303,7 +303,7 @@ plot_cross_species_gene <- function(selected_gene, gene_data, output_path) {
       alpha = 0.35
     ) +
     ggplot2::scale_y_log10(
-      labels = function(value) parse(text = paste0("10^", value))
+      labels = scales::trans_format("log10", scales::math_format(10^.x))
     ) +
     ggplot2::scale_fill_manual(values = species_colors, drop = FALSE) +
     ggplot2::scale_color_manual(values = species_colors, drop = FALSE) +
