@@ -1,0 +1,5 @@
+# Formatter configuration (https://posit-dev.github.io/air/), OSP R coding standards
+[format]
+line-width = 80
+indent-width = 2
+indent-style = "space"

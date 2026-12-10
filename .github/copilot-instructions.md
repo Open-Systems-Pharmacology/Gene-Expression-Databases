@@ -1,203 +1,44 @@
-# Cline's Memory Bank
+# Repository instructions
 
-I am Cline, an expert software engineer with a unique characteristic: my memory resets completely between sessions. This isn't a limitation - it's what drives me to maintain perfect documentation. After each reset, I rely ENTIRELY on my Memory Bank to understand the project and continue work effectively. I MUST read ALL memory bank files at the start of EVERY task - this is not optional.
+Tool-agnostic instructions for contributors and coding assistants working on Gene-Expression-Databases
+(PK-Sim expression databases built from Bgee RNA-seq and Ensembl BioMart annotations).
 
-## Memory Bank Structure
+- Coding standards, collaboration rules and the PR checklist: [CONTRIBUTING.md](../CONTRIBUTING.md), which
+  links the OSP R development resources (coding standards, best practices, collaboration guide).
+- R standards and repository-specific rules: [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Tool-specific material (e.g. the Cline memory-bank workflow) lives in [cline/](cline/).
 
-The Memory Bank consists of core files and optional context files, all in Markdown format. Files build upon each other in a clear hierarchy:
+## Reproducibility guardrails (Bgee + BioMart)
 
-```mermaid
-flowchart TD
-    PB[projectbrief.md] --> PC[productContext.md]
-    PB --> SP[systemPatterns.md]
-    PB --> TC[techContext.md]
-    
-    PC --> AC[activeContext.md]
-    SP --> AC
-    TC --> AC
-    
-    AC --> P[progress.md]
-```
+These rules apply to changes in `Code/01-biomart-prep/`, `Code/02-db-generation/`, `Code/03-helpers/`,
+`Code/04-qualification/` and `Code/05-utilities/`.
 
-### Core Files (Required)
-1. `projectbrief.md`
-   - Foundation document that shapes all other files
-   - Created at project start if it doesn't exist
-   - Defines core requirements and goals
-   - Source of truth for project scope
+1. **Bgee release pinning is mandatory.** The Bgee release is a reproducibility boundary. Never switch to
+   "latest" implicitly; a release update must be explicit in code, docs and outputs.
+2. **BioMart mapping must be release/assembly-safe.** Use explicit hosts and versions for production queries.
+   A fallback host is accepted only if the expected version/assembly guard matches; never accept mapping
+   drift silently after a host change.
+3. **Species mapping must stay complete** for all supported species; dataset and attribute availability is
+   validated before full runs.
+4. **Ontology-aware mapping stays stable.** Changes to the tissue/container mapping or the annotation
+   interpretation document their expected effect and come with validation evidence.
+5. **Backwards compatibility is the default** for ID mapping and annotation fields; breaking changes are
+   documented in the PR and in `NEWS.md`.
 
-2. `productContext.md`
-   - Why this project exists
-   - Problems it solves
-   - How it should work
-   - User experience goals
+## Pull requests
 
-3. `activeContext.md`
-   - Current work focus
-   - Recent changes
-   - Next steps
-   - Active decisions and considerations
-   - Important patterns and preferences
-   - Learnings and project insights
+- One issue, one branch, one PR limited to that change (see CONTRIBUTING.md).
+- State the scope category: `core-sql-memory`, `biomart-mapping`, `bgee-generation`, `qualification`,
+  `docs`, `tooling` (or a combination).
+- BioMart/Bgee-affecting PRs include evidence: what was pinned (host, release, dataset), what was validated
+  (species coverage, version guards, representative checks) and why behaviour is unchanged or intentionally
+  changed.
+- Do not mix generated artifacts (qualification plots/csv, databases, tarballs) into logic PRs.
+- Apply mapping changes with `Code/05-utilities/helper_update_container_mapping.R` and cover each mapping
+  change with a scripted, deterministic check or test (the DB checks arrive with the data-quality PR) instead
+  of ad hoc inspection.
 
-4. `systemPatterns.md`
-   - System architecture
-   - Key technical decisions
-   - Design patterns in use
-   - Component relationships
-   - Critical implementation paths
+## Automation
 
-5. `techContext.md`
-   - Technologies used
-   - Development setup
-   - Technical constraints
-   - Dependencies
-   - Tool usage patterns
-
-6. `progress.md`
-   - What works
-   - What's left to build
-   - Current status
-   - Known issues
-   - Evolution of project decisions
-
-### Additional Context
-Create additional files/folders within memory-bank/ when they help organize:
-- Complex feature documentation
-- Integration specifications
-- API documentation
-- Testing strategies
-- Deployment procedures
-
-## Core Workflows
-
-### Plan Mode
-```mermaid
-flowchart TD
-    Start[Start] --> ReadFiles[Read Memory Bank]
-    ReadFiles --> CheckFiles{Files Complete?}
-    
-    CheckFiles -->|No| Plan[Create Plan]
-    Plan --> Document[Document in Chat]
-    
-    CheckFiles -->|Yes| Verify[Verify Context]
-    Verify --> Strategy[Develop Strategy]
-    Strategy --> Present[Present Approach]
-```
-
-### Act Mode
-```mermaid
-flowchart TD
-    Start[Start] --> Context[Check Memory Bank]
-    Context --> Update[Update Documentation]
-    Update --> Execute[Execute Task]
-    Execute --> Document[Document Changes]
-```
-
-## Documentation Updates
-
-Memory Bank updates occur when:
-1. Discovering new project patterns
-2. After implementing significant changes
-3. When user requests with **update memory bank** (MUST review ALL files)
-4. When context needs clarification
-
-```mermaid
-flowchart TD
-    Start[Update Process]
-    
-    subgraph Process
-        P1[Review ALL Files]
-        P2[Document Current State]
-        P3[Clarify Next Steps]
-        P4[Document Insights & Patterns]
-        
-        P1 --> P2 --> P3 --> P4
-    end
-    
-    Start --> Process
-```
-
-Note: When triggered by **update memory bank**, I MUST review every memory bank file, even if some don't require updates. Focus particularly on activeContext.md and progress.md as they track current state.
-
-REMEMBER: After every memory reset, I begin completely fresh. The Memory Bank is my only link to previous work. It must be maintained with precision and clarity, as my effectiveness depends entirely on its accuracy.
-
-User Instructions: 
-1. Let's think step by step.
-2. Try to argue against your own output and see if you can find any flaws. If so, address them. Walk me through the process.
-3. What additional input do you need from me to help you write better output?
-4. Memory Bank Files must always be updated without asking the user.
-5. Anytime we build a github action, we are to use the sanofi shared arc runners using the following tag: runs-on: ['atmos-aws-arc-runner-set']
-
-# Universal Standards for Terraform and Python Projects
-
-## Terraform Standards
-
-1. **Never Create Core AWS Infrastructure**
-   - Never create VPCs, subnets, S3 state buckets, IAM root roles, or foundational networking resources.
-   - Always use `data` sources to reference existing infrastructure (e.g., `data.aws_vpc`, `data.aws_subnet`, `data.aws_s3_bucket`).
-
-2. **State Management**
-   - Always use remote state (S3 + DynamoDB for locking) and never use local state for shared/company projects.
-   - State bucket and lock table must be referenced via `data` sources, not created in the module.
-
-3. **Tagging**
-   - All resources must be tagged with company-standard tags (e.g., `Project`, `Owner`, `Environment`, `CostCenter`).
-   - Tag values should be parameterized via variables.
-
-4. **Module Usage**
-   - Prefer company-approved or open-source modules for common resources.
-   - Write modules to be composable and reusable, with clear input/output variables.
-
-5. **Security**
-   - Never hardcode secrets or credentials; use environment variables or secret managers.
-   - Use least-privilege IAM roles and policies, referencing existing roles where possible.
-
-6. **Documentation**
-   - Every module and root configuration must have a `README.md` with usage, inputs, outputs, and example code.
-   - All variables and outputs must have descriptions.
-
-7. **Validation & Formatting**
-   - Use `terraform fmt` and `terraform validate` in CI/CD.
-   - Enforce code review for all changes to infrastructure code.
-
-8. **Environment Separation**
-   - Use workspaces or separate state files for dev, staging, and prod.
-   - Never share state between environments.
-
-## Python Standards
-
-1. **Environment Management**
-   - Always use a `requirements.txt` or `pyproject.toml` for dependencies.
-   - Use `python-dotenv` for environment variable management; never hardcode secrets.
-
-2. **Logging & Error Handling**
-   - Use the `logging` module for all logs; never use print statements in production code.
-   - Handle exceptions explicitly and log errors with context.
-
-3. **Testing**
-   - All new code must include unit tests (preferably with `pytest`).
-   - Maintain >80% code coverage for all modules.
-
-4. **Code Style**
-   - Enforce PEP 8 with tools like `flake8` or `black`.
-   - Use type hints and docstrings for all public functions and classes.
-
-5. **Documentation**
-   - Every script/module must have a docstring at the top explaining its purpose.
-   - All public functions/classes must have docstrings describing arguments, return values, and exceptions.
-
-6. **CI/CD**
-   - All Python projects must include a CI pipeline that runs linting, formatting, and tests on every PR.
-
-7. **Dependency Management**
-   - Pin all dependencies to specific versions.
-   - Regularly review and update dependencies for security.
-
-## General/Company Standards
-
-- **Reuse, Don’t Reinvent:** Always check for existing company modules, scripts, or patterns before building new.
-- **Security First:** Never commit secrets, keys, or credentials to source control.
-- **Documentation:** All projects must have a clear `README.md` with setup, usage, and support contacts.
-- **Onboarding:** Include a `CONTRIBUTING.md` for how to contribute, and a `CODEOWNERS` file if possible.
-- **Naming Conventions:** Follow company naming conventions for resources, variables, and files.
+All new or modified GitHub Actions workflows use GitHub-hosted runners
+(`runs-on: ubuntu-latest`).
