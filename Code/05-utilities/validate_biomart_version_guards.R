@@ -14,7 +14,11 @@ source(file.path(repo_root, "Code/03-helpers/helper_BioMart_Pins.R"))
 source(file.path(repo_root, "Code/03-helpers/helper_Species.R"))
 
 # One source of truth for the pins (shared with PrepareBioMarts())
-entries <- unname(get_biomart_entries())
+# Usage: Rscript validate_biomart_version_guards.R [--release=15_2]
+release_arg <- sub("^--release=", "", grep("^--release=", commandArgs(trailingOnly = TRUE), value = TRUE))
+release <- if (length(release_arg) == 1) release_arg else BIOMART_DEFAULT_RELEASE
+cat("Bgee release of the pins:", release, "\n")
+entries <- unname(get_biomart_entries(release))
 entry_species <- sort(vapply(entries, function(e) e$species, character(1)))
 if (!identical(entry_species, sort(ALL_SPECIE))) {
   stop("Shared BioMart pin definitions are out of sync with helper_Species.R")

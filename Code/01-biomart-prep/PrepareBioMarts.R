@@ -17,6 +17,8 @@ utils::globalVariables(c(
 #' Parameters:
 #'   SPECIE  -  Character. Species name (e.g., "Rat", "Human", "Dog").
 #'              Must be one of the supported species in the function.
+#'   RELEASE  -  Character. Bgee release the annotation must match (e.g. "15_2"); selects
+#'              the BioMart pins of helper_BioMart_Pins.R. Default: BIOMART_DEFAULT_RELEASE.
 #'
 #' Returns:
 #'   No return value. Writes annotation tables to a local SQLite database.
@@ -32,7 +34,7 @@ utils::globalVariables(c(
 #'   - Filters for ADME genes using curated lists from multiple sources.
 #'   - Stores results in a database for efficient downstream analysis.
 #'
-PrepareBioMarts <- function(SPECIE) {
+PrepareBioMarts <- function(SPECIE, RELEASE = BIOMART_DEFAULT_RELEASE) {
   # Function is designed to download species gene annotation and store the information (as RDS & DB files)
   # The information is needed to:
   #  1. Estimate RPKM from other RNAseq data (gene length needed; https://www.rna-seqblog.com/rpkm-fpkm-and-tpm-clearly-explained/)
@@ -212,7 +214,7 @@ PrepareBioMarts <- function(SPECIE) {
   # ListOfEnsemblArchives <- biomaRt::listEnsemblArchives()
   #
   # Pinned dataset, hosts and expected assembly of the species: see helper_BioMart_Pins.R
-  biomart_pins <- get_biomart_entries()
+  biomart_pins <- get_biomart_entries(RELEASE)
   if (!identical(sort(names(biomart_pins)), sort(ALL_SPECIE))) {
     stop("BioMart pin definitions (helper_BioMart_Pins.R) and ALL_SPECIE are out of sync.")
   }

@@ -4,7 +4,7 @@ source(file.path(repo_root(), "Code", "03-helpers", "helper_Species.R"))
 source(file.path(repo_root(), "Code", "03-helpers", "helper_BioMart_Pins.R"))
 
 test_that("cache key changes when any host, dataset or expected assembly of a pin changes", {
-  entries <- get_biomart_entries()
+  entries <- get_biomart_entries("16_0")
   k1 <- compute_biomart_cache_key(entries)
 
   # a host in the middle of the list (not just the first one)
@@ -73,11 +73,23 @@ test_that("pin table is complete and consistent with the species table", {
     expect_gt(length(e$hosts), 0)
     expect_no_error(grepl(e$expected, "x"))
   }
-  # Bgee 16.0 assemblies that motivated the re-pinning (BGEE_16_MIGRATION.md)
-  expect_match("ROS_Cfam_1.0", entries$Dog$expected)
-  expect_match("mRatBN7.2", entries$Rat$expected)
-  expect_match("Oar_v3.1", entries$Sheep$expected)
-  expect_false(any(grepl("may2021", unlist(lapply(entries, function(e) e$hosts)))))
+  # default release is Bgee 15.2: its assemblies, not the 16.0 ones
+  expect_identical(BIOMART_DEFAULT_RELEASE, "15_2")
+  expect_match("CanFam3.1", entries$Dog$expected)
+  expect_match("GRCg6a", entries$Chicken$expected)
+  expect_match("Rnor_6.0", entries$Rat$expected)
+  expect_match("ARS-UCD1.2", entries$Cattle$expected)
+  # Bgee 16.0 assemblies (BGEE_16_MIGRATION.md)
+  e16 <- get_biomart_entries("16_0")
+  expect_setequal(names(e16), ALL_SPECIE)
+  expect_match("ROS_Cfam_1.0", e16$Dog$expected)
+  expect_match("mRatBN7.2", e16$Rat$expected)
+  expect_match("Oar_v3.1", e16$Sheep$expected)
+  expect_match("ARS-UCD2.0", e16$Cattle$expected)
+  expect_false(any(grepl("may2021", unlist(lapply(e16, function(e) e$hosts)))))
+  # the cache key differs per release, and unknown releases are rejected
+  expect_false(identical(compute_biomart_cache_key(entries), compute_biomart_cache_key(e16)))
+  expect_error(get_biomart_entries("14_0"), "No BioMart pins")
 })
 
 test_that("species refresh decision: resume only with a verified key", {
