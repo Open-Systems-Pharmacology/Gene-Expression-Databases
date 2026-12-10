@@ -30,11 +30,11 @@ suppressPackageStartupMessages({
 })
 
 PATH <- here::here()
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # Configuration paths
-config_dir <- paste0(PATH, "/Code/04-qualification/01_config")
-level_output_dir <- paste0(PATH, "/Code/04-qualification/level1")
+config_dir <- paste0(PATH, "/Code/04-qualification/config")
+level_output_dir <- paste0(PATH, "/Code/04-qualification/results/level1")
 data_dir <- file.path(level_output_dir, "02_data")
 plots_dir <- file.path(level_output_dir, "03_plots")
 
@@ -59,7 +59,7 @@ if (!file.exists(bgee_cache_path)) {
     species = "Homo_sapiens",
     dataType = "rna_seq",
     sendStats = FALSE,
-    release = "15_2"
+    release = RELEASE
   )
 
   GSE30611_ERX011211_BgeeDB <- BgeeDB::getSampleProcessedData(
@@ -98,7 +98,8 @@ if (!file.exists(osp_cache_path)) {
 # ============================================================================
 message("Generating technical validation plots by gene family...")
 
-# Classify genes and add family information to Bgee data
+# Classify genes by family using Gene.ID patterns (used as fallback in Scenario 2)
+# In Scenario 1 (OSP DB available), classification uses gene_name from the joined OSP data
 bgee_classified <- GSE30611_ERX011211_BgeeDB |>
   dplyr::filter(!is.na(TPM), TPM > 0) |>
   dplyr::mutate(
@@ -206,8 +207,8 @@ if (!is.null(GSE30611_ERX011211_OSP_DB)) {
         plot.subtitle = ggplot2::element_text(size = 10, color = "gray40", hjust = 0.5),
         axis.title = ggplot2::element_text(face = "bold", size = 10),
         axis.text = ggplot2::element_text(size = 9),
-        panel.grid.major = ggplot2::element_line(color = "gray90", size = 0.2),
-        panel.grid.minor = ggplot2::element_line(color = "gray95", size = 0.1),
+        panel.grid.major = ggplot2::element_line(color = "gray90", linewidth = 0.2),
+        panel.grid.minor = ggplot2::element_line(color = "gray95", linewidth = 0.1),
         plot.margin = ggplot2::margin(t = 10, r = 10, b = 10, l = 10)
       )
 
@@ -265,7 +266,7 @@ if (!is.null(GSE30611_ERX011211_OSP_DB)) {
         plot.subtitle = ggplot2::element_text(size = 10, color = "gray40", hjust = 0.5),
         axis.title = ggplot2::element_text(face = "bold", size = 10),
         axis.text = ggplot2::element_text(size = 9),
-        panel.grid.major = ggplot2::element_line(color = "gray90", size = 0.2),
+        panel.grid.major = ggplot2::element_line(color = "gray90", linewidth = 0.2),
         plot.margin = ggplot2::margin(t = 10, r = 10, b = 10, l = 10)
       )
 

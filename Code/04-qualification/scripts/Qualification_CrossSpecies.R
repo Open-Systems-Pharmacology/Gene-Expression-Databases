@@ -35,7 +35,7 @@ suppressPackageStartupMessages({
 })
 
 PATH <- here::here()
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # Load helper functions
 helper_env <- new.env(parent = globalenv())
@@ -44,8 +44,8 @@ get_proteins_by_name <- helper_env$get_proteins_by_name
 get_expression_data_by_gene_id <- helper_env$get_expression_data_by_gene_id
 
 # Configuration paths
-config_dir <- paste0(PATH, "/Code/04-qualification/01_config")
-level_output_dir <- paste0(PATH, "/Code/04-qualification/level3")
+config_dir <- paste0(PATH, "/Code/04-qualification/config")
+level_output_dir <- paste0(PATH, "/Code/04-qualification/results/level3")
 data_dir <- file.path(level_output_dir, "02_data")
 cross_species_dir <- file.path(level_output_dir, "03_plots")
 
@@ -301,7 +301,7 @@ plot_cross_species_gene <- function(selected_gene, gene_data, output_path) {
       alpha = 0.35
     ) +
     ggplot2::scale_y_log10(
-      labels = function(value) parse(text = paste0("10^", value))
+      labels = scales::trans_format("log10", scales::math_format(10^.x))
     ) +
     ggplot2::scale_fill_manual(values = species_colors, drop = FALSE) +
     ggplot2::scale_color_manual(values = species_colors, drop = FALSE) +
