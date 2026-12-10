@@ -58,6 +58,7 @@ PrepareBioMarts <- function(SPECIE) {
   # adding the various identifier and information is extremely memory
   # intensive and might only work with a 64-bit R version!
   source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
+  source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Pins.R"))
   # ALL_SPECIE <- c(
   #    "Mouse", "Rat", "Rabbit", "Guineapig", "Dog", "Minipig",
   #    "Monkey_mulatta", "Monkey_fascicularis", "Monkey_PigTailed",
@@ -95,91 +96,138 @@ PrepareBioMarts <- function(SPECIE) {
 
   #### Load biomaRt data and store ####
   print(paste0("Loading ", SPECIE, " gene inforamtion from biomart mirror."))
+  # Keep pinned dataset versions for reproducibility, but add retry/fallback
+  # handling for transient archive outages (HTTP 5xx / timeout).
+  connect_ensembl_mart <- function(
+      dataset,
+      hosts = NULL,
+      expected_version_pattern = NULL,
+      retries_per_host = 4
+  ) {
+    candidate_hosts <- if (is.null(hosts)) NA_character_ else hosts
+    last_error <- "Unknown error"
+
+    for (host in candidate_hosts) {
+      for (attempt in seq_len(retries_per_host)) {
+        connection <- tryCatch({
+          if (is.na(host)) {
+            biomaRt::useMart("ensembl", dataset = dataset)
+          } else {
+            biomaRt::useMart("ensembl", dataset = dataset, host = host)
+          }
+        }, error = function(e) {
+          last_error <<- conditionMessage(e)
+          NULL
+        })
+
+        if (!is.null(connection)) {
+          if (!is.null(expected_version_pattern)) {
+            ds_info <- tryCatch({
+              biomaRt::listDatasets(connection)
+            }, error = function(e) {
+              last_error <<- conditionMessage(e)
+              NULL
+            })
+
+            if (is.null(ds_info)) {
+              Sys.sleep(2 * attempt)
+              next
+            }
+
+            ds_row <- ds_info[ds_info$dataset == dataset, , drop = FALSE]
+            if (nrow(ds_row) == 0) {
+              last_error <- paste0(
+                "Dataset '", dataset, "' not listed on host ",
+                ifelse(is.na(host), "<default>", host)
+              )
+              break
+            }
+
+            if (!grepl(expected_version_pattern, ds_row$version[1], ignore.case = TRUE)) {
+              last_error <- paste0(
+                "Dataset '", dataset, "' version '", ds_row$version[1],
+                "' does not match expected pattern '", expected_version_pattern, "'"
+              )
+              break
+            }
+          }
+
+          print(paste0(
+            "Connected to BioMart dataset '", dataset,
+            "' via host ", ifelse(is.na(host), "<default>", host)
+          ))
+          return(connection)
+        }
+
+        Sys.sleep(2 * attempt)
+      }
+    }
+
+    stop(paste0(
+      "Unable to connect to BioMart dataset '", dataset,
+      "'. Last error: ", last_error
+    ))
+  }
+
+  # Data downloads can fail transiently (HTTP 5xx / timeout) after the connection check
+  # succeeded: retry getBM() with increasing back-off before giving up. All tables are only
+  # written to the database after every request has succeeded.
+  getBM_retry <- function(..., retries = 3) {
+    last_error <- NULL
+    attempt <- 0
+    while (attempt < retries) {
+      attempt <- attempt + 1
+      result <- tryCatch(biomaRt::getBM(...), error = function(e) {
+        last_error <<- conditionMessage(e)
+        NULL
+      })
+      if (!is.null(result)) {
+        return(result)
+      }
+      # Ensembl BioMart rejects the POST requests of biomaRt (HTTP 405): switch to GET once
+      # and repeat the attempt immediately (see helper_BioMart_Transport.R)
+      if (is_biomart_405_error(last_error) && !isTRUE(getOption("osp.biomart_get_transport"))) {
+        enable_biomart_get_transport()
+        attempt <- attempt - 1
+        next
+      }
+      # Broken HTTP/2 streams (seen on Ensembl archive hosts): repeat once over GET + HTTP/1.1
+      if (is_biomart_http2_error(last_error) && !isTRUE(getOption("osp.biomart_http1"))) {
+        options(osp.biomart_http1 = TRUE)
+        enable_biomart_get_transport("BioMart HTTP/2 stream error")
+        attempt <- attempt - 1
+        next
+      }
+      if (attempt < retries) {
+        message("getBM() failed (attempt ", attempt, "/", retries, "): ", last_error, " - retrying")
+        Sys.sleep(5 * attempt)
+      }
+    }
+    stop("biomaRt::getBM() failed after ", retries, " attempts. Last error: ", last_error, call. = FALSE)
+  }
+
   # List of available species:
   # ensembl <- biomaRt::useMart("ensembl")
   # ListOfEnsemblSpecies <- biomaRt::listDatasets(ensembl)
   # ListOfEnsemblArchives <- biomaRt::listEnsemblArchives()
   #
-  switch(SPECIE,
-    Cat = {
-      ensembl <- biomaRt::useMart("ensembl",
-        dataset = "fcatus_gene_ensembl",
-        host = "https://may2021.archive.ensembl.org"
-      )
-    },
-    Cattle = {
-      ensembl <- biomaRt::useMart("ensembl",
-        dataset = "btaurus_gene_ensembl",
-        host = "https://may2021.archive.ensembl.org"
-      )
-    },
-    Chicken = {
-      ensembl <- biomaRt::useMart("ensembl",
-        dataset = "ggallus_gene_ensembl",
-        host = "https://apr2022.archive.ensembl.org"
-      )
-    },
-    Dog = {
-      ensembl <- biomaRt::useMart("ensembl",
-        dataset = "clfamiliaris_gene_ensembl",
-        host = "https://may2021.archive.ensembl.org"
-      )
-    },
-    Goat = {
-      ensembl <- biomaRt::useMart("ensembl",
-        dataset = "chircus_gene_ensembl"
-      )
-    },
-    Guineapig = {
-      ensembl <- biomaRt::useMart("ensembl",
-        dataset = "cporcellus_gene_ensembl",
-        host = "https://may2025.archive.ensembl.org"
-      )
-    },
-    Horse = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "ecaballus_gene_ensembl")
-    },
-    Human = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "hsapiens_gene_ensembl")
-    },
-    Minipig = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "sscrofa_gene_ensembl")
-    },
-    Monkey_fascicularis = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "mfascicularis_gene_ensembl")
-    },
-    Monkey_mulatta = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "mmulatta_gene_ensembl")
-    },
-    Monkey_PigTailed = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "mnemestrina_gene_ensembl")
-    },
-    Mouse = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "mmusculus_gene_ensembl")
-    },
-    Rabbit = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "ocuniculus_gene_ensembl")
-    },
-    Rat = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "rnorvegicus_gene_ensembl")
-    },
-    Sheep = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "oaries_gene_ensembl")
-    },
-    Turkey = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "mgallopavo_gene_ensembl")
-    },
-    Zebrafish = {
-      ensembl <- biomaRt::useMart("ensembl", dataset = "drerio_gene_ensembl", host = "https://oct2024.archive.ensembl.org")
-    },  
-    stop(paste0("No biomaRt dataset configured for SPECIE='", SPECIE, "'"))
+  # Pinned dataset, hosts and expected assembly of the species: see helper_BioMart_Pins.R
+  biomart_pins <- get_biomart_entries()
+  if (!identical(sort(names(biomart_pins)), sort(ALL_SPECIE))) {
+    stop("BioMart pin definitions (helper_BioMart_Pins.R) and ALL_SPECIE are out of sync.")
+  }
+  species_pin <- biomart_pins[[SPECIE]]
+  ensembl <- connect_ensembl_mart(
+    dataset = species_pin$dataset,
+    hosts = species_pin$hosts,
+    expected_version_pattern = species_pin$expected
   )
 
   #### Select annotation information and identifiers; mapping ortholog genes  ####
   print(paste0("Fetiching ", SPECIE, " gene identifiers and annotations."))
 
   # Get SPECIE specific gene annotations
-  SPECIE_ANNOTATION <- biomaRt::getBM(attributes = c(
+  SPECIE_ANNOTATION <- getBM_retry(attributes = c(
     "ensembl_gene_id", "description", "entrezgene_id",
     "external_synonym", "external_gene_name", "wikigene_name",
     "uniprot_gn_symbol"
@@ -187,10 +235,11 @@ PrepareBioMarts <- function(SPECIE) {
 
   # Add SPECIE specific gene lengths and map human ortholog onto animal genes
   SPECIE_ANNOTATION <- dplyr::left_join(SPECIE_ANNOTATION,
-    biomaRt::getBM(
+    # BioMart can return identical duplicate rows; keep one per gene/position
+    dplyr::distinct(getBM_retry(
       attributes = c("ensembl_gene_id", "start_position", "end_position"),
       mart = ensembl
-    ),
+    )),
     by = "ensembl_gene_id"
   )
   SPECIE_ANNOTATION <-
@@ -208,14 +257,16 @@ PrepareBioMarts <- function(SPECIE) {
   if (SPECIE != "Human" && SPECIE != "Sheep") {
     print(paste0("Link ", SPECIE, " gene identifiers to human orthologs based on ensembl IDs."))
     SPECIE_ANNOTATION <- dplyr::left_join(SPECIE_ANNOTATION,
-      biomaRt::getBM(
+      getBM_retry(
         attributes = c(
           "ensembl_gene_id", "hsapiens_homolog_associated_gene_name",
           "hsapiens_homolog_ensembl_gene", "hsapiens_homolog_perc_id_r1"
         ),
         mart = ensembl
       ),
-      by = c("VARIANT_NAME" = "ensembl_gene_id")
+      by = c("VARIANT_NAME" = "ensembl_gene_id"),
+      # the annotation has several rows per gene and a gene can have several human orthologs
+      relationship = "many-to-many"
     ) # "hsapiens_homolog_orthology_type"
 
     SPECIE_ANNOTATION <- dplyr::rename(
