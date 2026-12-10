@@ -46,7 +46,6 @@ expected_tables <- c(
 biomart_cache_complete <- FALSE
 existing_tables <- character(0)
 current_biomart_cache_key <- compute_biomart_cache_key(
-  entries = get_biomart_entries(RELEASE),
   processing_files = paste0(PATH, "/Code/01-biomart-prep/PrepareBioMarts.R")
 )
 stored_biomart_cache_key <- ""
@@ -89,7 +88,7 @@ if (biomart_cache_complete) {
   }
 
   for (Specie in species_to_refresh) {
-    PrepareBioMarts(SPECIE = Specie, RELEASE = RELEASE)
+    PrepareBioMarts(SPECIE = Specie)
   }
 
   if (nzchar(current_biomart_cache_key) && file.exists(biomart_db)) {
