@@ -60,10 +60,7 @@ GeneratePKsimDB <- function(
       message("Code was not tested for Bgee release 15_1")
     },
     "15_2" = {
-      message(
-        "Bgee release 15_2 is the previous release: Dog/Cat/Cattle gene IDs then need ",
-        "archived Ensembl BioMarts that are no longer served (see ENVIRONMENT.md). Use 16_0."
-      )
+      stop("Code was discontinued for Bgee release 15_2 (its Ensembl archives are no longer served), use 16_0")
     },
     "16_0" = {
       message("Code was tested for Bgee release 16_0 (requires BgeeDB >= 2.40)")
