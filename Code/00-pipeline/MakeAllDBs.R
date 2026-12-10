@@ -13,6 +13,7 @@ source(paste0(PATH, "/Code/03-helpers/helper_All_Bgee_organs.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_DB_Checks.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Pins.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Cache.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Transport.R"))
@@ -133,7 +134,7 @@ foreach::foreach(
               "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
               "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
               ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
-              "age_start_in_years"),
+              "age_start_in_years", "age_span_years", "check_pksim_db"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
@@ -170,7 +171,7 @@ foreach::foreach(
               "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
               "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
               ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
-              "age_start_in_years"),
+              "age_start_in_years", "age_span_years", "check_pksim_db"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
@@ -201,13 +202,13 @@ GeneratePKsimDB(SPECIE = "Human", COMPUTE_IN_RAM = TRUE, ADME_ONLY = FALSE, RELE
 system("bash Code/05-utilities/helper_compress_DBs.sh")
 
 # Run technical validation that data from Bgee is correctly transfered to PK-Sim DB
-source(paste0(PATH, "/Code/04-qualification/level1-technical-validation/Qualification_BgeeDB_2_PKSimDB.R"))
+source(paste0(PATH, "/Code/04-qualification/scripts/Qualification_BgeeDB_2_PKSimDB.R"))
 
 # Run comparison between previous and new expression profiles of ADME genes in OSP-Model-Library
-source(paste0(PATH, "/Code/04-qualification/level2-human-old-vs-new/Qualification_PKSimDB.R"))
+source(paste0(PATH, "/Code/04-qualification/scripts/Qualification_PKSimDB.R"))
 
 # Run cross-species comparison for selected ADME genes in key preclinical species
-source(paste0(PATH, "/Code/04-qualification/level3-cross-species/Qualification_CrossSpecies.R"))
+source(paste0(PATH, "/Code/04-qualification/scripts/Qualification_CrossSpecies.R"))
 
 # Clean up ####
 mem_info <- gc(reset = TRUE)
