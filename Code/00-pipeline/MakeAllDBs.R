@@ -1,19 +1,18 @@
 # Preparations to run the script ###
-# free workspace
-rm(list = ls())
-
+# (no rm(list = ls()): do not wipe the caller's workspace when this script is source()'d)
 # set working and export directory
 setwd(here::here())
 PATH <- getwd()
 
 # define release version
-RELEASE <- "15_2"
+RELEASE <- "16_0"
 
 # load dependency functions ####
 # support function that builds the Bgee organ/age lookup tables (definition only)
 source(paste0(PATH, "/Code/03-helpers/helper_All_Bgee_organs.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_SQL_Commands.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_Species.R"))
+source(paste0(PATH, "/Code/03-helpers/helper_Age.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Pins.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Cache.R"))
 source(paste0(PATH, "/Code/03-helpers/helper_BioMart_Transport.R"))
@@ -23,6 +22,21 @@ source(paste0(PATH, "/Code/02-db-generation/GeneratePKsimDB.R")) # Main code
 # set timeout to enable download of large files ####
 # is needed to allow download of large data sets
 options(timeout = 60 * 60 * 2)  # 2 hours — sufficient for large Bgee downloads
+
+# Fail fast: the compression step at the end of the pipeline needs bash ####
+if (.Platform$OS.type == "windows" &&
+    system("bash --version", ignore.stdout = TRUE, ignore.stderr = TRUE) != 0L) {
+  stop(
+    "bash is not available on PATH. Install Git for Windows (https://gitforwindows.org/) ",
+    "or WSL and make sure 'bash' is accessible before running this pipeline."
+  )
+}
+
+# Number of parallel workers: never exceed the available cores (each job is RAM hungry,
+# oversubscription makes the whole pipeline slower) ####
+n_workers <- function(n_jobs) {
+  max(1L, min(as.integer(n_jobs), parallel::detectCores(logical = FALSE), na.rm = TRUE))
+}
 
 # depending on your system you might need to set a proxy to enable data download
 # Sys.setenv("http_proxy" = "http://PROXY:PORT")
@@ -107,14 +121,19 @@ if (biomart_cache_complete) {
 # make PKsimDB for pharmacological species and their ADME genes ####
 # run with foreach in parallel
 library(foreach)
-cl <- parallel::makePSOCKcluster(length(PharmaSpecies))
-on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
-doParallel::registerDoParallel(cl, cores = length(PharmaSpecies))
+cl <- parallel::makePSOCKcluster(n_workers(length(PharmaSpecies)))
+doParallel::registerDoParallel(cl, cores = n_workers(length(PharmaSpecies)))
+# the cluster is stopped explicitly, also if a worker fails
+tryCatch({
 foreach::foreach(
   mol = seq_along(PharmaSpecies),
   .export = c("PharmaSpecies", "RELEASE", "PATH",
               "GeneratePKsimDB", "ALL_SPECIE",
-              "CREATE_TABLE", "VIEW_TABLE", "INDIZES"),
+              "SPECIES_INFO", "get_species_info", "get_species_latin",
+              "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
+              "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
+              ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
+              "age_start_in_years"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
@@ -135,17 +154,23 @@ foreach::foreach(
     RELEASE = RELEASE
   )
 }
+}, finally = parallel::stopCluster(cl))
 # run with foreach in parallel
 library(foreach)
 # make PKsimDB for animal health species and their ADME genes ####
-cl <- parallel::makePSOCKcluster(length(AnimalHealthSpecies))
-on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
-doParallel::registerDoParallel(cl, cores = length(AnimalHealthSpecies))
+cl <- parallel::makePSOCKcluster(n_workers(length(AnimalHealthSpecies)))
+doParallel::registerDoParallel(cl, cores = n_workers(length(AnimalHealthSpecies)))
+# the cluster is stopped explicitly, also if a worker fails
+tryCatch({
 foreach::foreach(
   mol = seq_along(AnimalHealthSpecies),
   .export = c("AnimalHealthSpecies", "RELEASE", "PATH",
               "GeneratePKsimDB", "ALL_SPECIE",
-              "CREATE_TABLE", "VIEW_TABLE", "INDIZES"),
+              "SPECIES_INFO", "get_species_info", "get_species_latin",
+              "CREATE_TABLE", "VIEW_TABLE", "INDIZES",
+              "write_tab", "strip_quotes", ".DECADE_MAX", ".AGE_TEXT_REPLACEMENTS",
+              ".AGE_UNIT_DIVISOR", "age_decade_max", "normalize_age_text",
+              "age_start_in_years"),
   .packages = c("DBI", "RSQLite", "dplyr", "BgeeDB",
                 "biomaRt", "tibble", "readr",
                 "tidyr", "tidyselect", "stringr",
@@ -166,6 +191,7 @@ foreach::foreach(
     RELEASE = RELEASE
   )
 }
+}, finally = parallel::stopCluster(cl))
 
 # Make databases for human  ####
 GeneratePKsimDB(SPECIE = "Human", COMPUTE_IN_RAM = TRUE, ADME_ONLY = TRUE,  RELEASE = RELEASE)
